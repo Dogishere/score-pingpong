@@ -22,6 +22,11 @@ import java.util.Random;
 public class MatchActivity extends Activity {
 
     public static final String EXTRA_MATCH = "match";
+    public static final String EXTRA_TOURNAMENT_MATCH = "tournamentMatch";
+    public static final String EXTRA_LABEL = "label";
+
+    private int tournamentMatchId = -1;   // >= 0 : match joué dans un tournoi
+    private String label = null;
 
     private Match match;
     private View halfA, halfB;
@@ -55,6 +60,8 @@ public class MatchActivity extends Activity {
         }
 
         store = new HistoryStore(this);
+        tournamentMatchId = getIntent().getIntExtra(EXTRA_TOURNAMENT_MATCH, -1);
+        label = getIntent().getStringExtra(EXTRA_LABEL);
         if (savedInstanceState != null) {
             savedRecordId = savedInstanceState.getLong("savedRecordId", -1);
         }
@@ -290,6 +297,7 @@ public class MatchActivity extends Activity {
 
         // Ligne d'état
         StringBuilder s = new StringBuilder();
+        if (label != null) s.append("🏆 ").append(label).append(" · ");
         if (over) {
             s.append("Match terminé");
         } else {
@@ -335,12 +343,23 @@ public class MatchActivity extends Activity {
                     .append(g[Match.A]).append(" - ").append(g[Match.B]).append("\n");
         }
 
-        endDialog = new AlertDialog.Builder(this)
+        AlertDialog.Builder builder = new AlertDialog.Builder(this)
                 .setTitle("🏆 " + match.name(w) + " gagne !")
                 .setMessage(detail.toString().trim())
-                .setCancelable(false)
-                .setPositiveButton("Revanche", (d, i) -> rematch())
-                .setNegativeButton("Nouveau match", (d, i) -> finish())
+                .setCancelable(false);
+        if (tournamentMatchId >= 0) {
+            builder.setPositiveButton("Valider le résultat", (d, i) -> {
+                android.content.Intent data = new android.content.Intent();
+                data.putExtra(EXTRA_MATCH, match);
+                data.putExtra(EXTRA_TOURNAMENT_MATCH, tournamentMatchId);
+                setResult(RESULT_OK, data);
+                finish();
+            });
+        } else {
+            builder.setPositiveButton("Revanche", (d, i) -> rematch())
+                    .setNegativeButton("Nouveau match", (d, i) -> finish());
+        }
+        endDialog = builder
                 .setNeutralButton("Annuler le point", (d, i) -> {
                     match.undo();
                     unsaveIfReopened();
@@ -354,7 +373,8 @@ public class MatchActivity extends Activity {
     private void rematch() {
         savedRecordId = -1;
         match = new Match(match.name(Match.A), match.name(Match.B), match.bestOf(),
-                match.pointsToWin(), match.winByTwo(), new Random().nextInt(2));
+                match.pointsToWin(), match.winByTwo(), match.sideSwitchAt(),
+                new Random().nextInt(2));
         Toast.makeText(this, match.name(match.server()) + " commence au service",
                 Toast.LENGTH_LONG).show();
         render();
@@ -367,7 +387,9 @@ public class MatchActivity extends Activity {
             return;
         }
         new AlertDialog.Builder(this)
-                .setMessage("Quitter le match en cours ? Le score sera perdu.")
+                .setMessage(tournamentMatchId >= 0
+                        ? "Quitter ce match ? Il ne sera pas compté et restera à jouer dans le tournoi."
+                        : "Quitter le match en cours ? Le score sera perdu.")
                 .setPositiveButton("Quitter", (d, i) -> finish())
                 .setNegativeButton("Continuer", null)
                 .show();

@@ -23,6 +23,7 @@ public class Match implements Serializable {
     private final int bestOf;          // 1, 3, 5, 7...
     private final int pointsToWin;     // ex. 5, 11, 21
     private final boolean winByTwo;
+    private final int sideSwitchAt;    // changement de côté en cours de manche (0 = jamais)
     private final int firstServer;     // A ou B, premier serveur du match
     private final long startTime = System.currentTimeMillis();
 
@@ -42,7 +43,8 @@ public class Match implements Serializable {
     }
 
     public Match(String nameA, String nameB, int bestOf, int pointsToWin,
-                 boolean winByTwo, int firstServer) {
+                 boolean winByTwo, int sideSwitchAt, int firstServer) {
+        this.sideSwitchAt = Math.max(0, sideSwitchAt);
         this.names = new String[]{nameA, nameB};
         this.bestOf = bestOf;
         this.pointsToWin = pointsToWin;
@@ -134,18 +136,18 @@ public class Match implements Serializable {
                 && games[A] == gamesToWin() - 1 && games[B] == gamesToWin() - 1;
     }
 
-    /** Score auquel on change de côté dans la manche décisive (5 en 11 points). */
-    public int switchAt() {
-        return pointsToWin == 11 ? 5 : Math.max(1, (pointsToWin + 1) / 2);
-    }
+    /** Score auquel on change de côté en cours de manche (0 = jamais). */
+    public int sideSwitchAt() { return sideSwitchAt; }
 
     /**
      * Vrai si les joueurs ont changé de côté par rapport au début du match :
-     * changement à chaque manche, plus un changement en cours de manche décisive.
+     * changement à chaque nouvelle manche, plus un changement dans chaque
+     * manche dès qu'un joueur atteint sideSwitchAt points.
      */
     public boolean sidesSwapped() {
         boolean swapped = currentGameIndex() % 2 == 1;
-        if (isDecidingGame() && Math.max(points[A], points[B]) >= switchAt()) {
+        if (!isMatchOver() && sideSwitchAt > 0
+                && Math.max(points[A], points[B]) >= sideSwitchAt) {
             swapped = !swapped;
         }
         return swapped;

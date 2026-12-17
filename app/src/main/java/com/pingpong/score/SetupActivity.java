@@ -23,7 +23,7 @@ import java.util.Random;
 public class SetupActivity extends Activity {
 
     private AutoCompleteTextView nameA, nameB;
-    private EditText points;
+    private EditText points, sideSwitch;
     private CheckBox winByTwo;
     private RadioGroup bestOf, firstServer;
     private TextView bestOfHint;
@@ -39,6 +39,8 @@ public class SetupActivity extends Activity {
         nameA = findViewById(R.id.nameA);
         nameB = findViewById(R.id.nameB);
         points = findViewById(R.id.points);
+        sideSwitch = findViewById(R.id.sideSwitch);
+        sideSwitch.setText(String.valueOf(prefs.getInt("sideSwitchAt", 6)));
         winByTwo = findViewById(R.id.winByTwo);
         bestOf = findViewById(R.id.bestOf);
         bestOfHint = findViewById(R.id.bestOfHint);
@@ -71,6 +73,11 @@ public class SetupActivity extends Activity {
         updateHint();
 
         findViewById(R.id.start).setOnClickListener(v -> start());
+        findViewById(R.id.tournament).setOnClickListener(v -> {
+            boolean running = new TournamentStore(this).exists();
+            startActivity(new Intent(this,
+                    running ? TournamentActivity.class : TournamentSetupActivity.class));
+        });
         findViewById(R.id.history).setOnClickListener(v ->
                 startActivity(new Intent(this, HistoryActivity.class)));
 
@@ -150,6 +157,13 @@ public class SetupActivity extends Activity {
             return;
         }
 
+        int side;
+        try {
+            side = Integer.parseInt(sideSwitch.getText().toString().trim());
+        } catch (NumberFormatException e) {
+            side = 0;
+        }
+
         String a = nameOr(nameA, "Joueur 1");
         String b = nameOr(nameB, "Joueur 2");
         int n = selectedBestOf();
@@ -168,13 +182,14 @@ public class SetupActivity extends Activity {
                 .putString("nameA", nameA.getText().toString().trim())
                 .putString("nameB", nameB.getText().toString().trim())
                 .putInt("points", pts)
+                .putInt("sideSwitchAt", side)
                 .putBoolean("winByTwo", winByTwo.isChecked())
                 .putInt("bestOf", n)
                 .apply();
 
         Intent i = new Intent(this, MatchActivity.class);
         i.putExtra(MatchActivity.EXTRA_MATCH,
-                new Match(a, b, n, pts, winByTwo.isChecked(), server));
+                new Match(a, b, n, pts, winByTwo.isChecked(), side, server));
         startActivity(i);
     }
 }

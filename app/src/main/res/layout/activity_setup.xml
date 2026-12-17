@@ -71,6 +71,32 @@
             android:textColor="@color/text"
             android:textSize="16sp" />
 
+        <!-- Changement de côté en cours de manche -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Changer de côté dans chaque manche quand un joueur atteint (0 = jamais)"
+                android:textColor="@color/text"
+                android:textSize="16sp" />
+
+            <EditText
+                android:id="@+id/sideSwitch"
+                style="@style/Field"
+                android:layout_width="72dp"
+                android:layout_marginStart="10dp"
+                android:gravity="center"
+                android:inputType="number"
+                android:maxLength="2" />
+        </LinearLayout>
+
         <!-- Nombre de manches -->
         <TextView style="@style/Label" android:text="Match en" />
 
@@ -118,6 +144,17 @@
             android:textColor="#FF101418"
             android:textSize="18sp"
             android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/tournament"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/btn_bg"
+            android:text="🏆 Tournoi"
+            android:textAllCaps="false"
+            android:textColor="@color/text"
+            android:textSize="16sp" />
 
         <Button
             android:id="@+id/history"

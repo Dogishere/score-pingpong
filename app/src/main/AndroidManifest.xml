@@ -26,6 +26,15 @@
         </activity>
 
         <activity
+            android:name=".TournamentActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".TournamentSetupActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
             android:name=".HistoryActivity"
             android:exported="false" />
 

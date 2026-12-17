@@ -14,8 +14,11 @@ Android 8.0 ou plus récent.
 - Indication « Balle de manche » / « Balle de match » et rappel des scores des manches.
 - **Annonce vocale** du score (score du serveur en premier, puis qui sert), des balles de manche/match,
   des fins de manche et du vainqueur. Bouton 🔊 / 🔇 pour couper le son.
-- **Changement de côté** : les deux moitiés d'écran s'échangent à chaque manche, et en cours de
-  manche décisive (à 5 points en manche de 11, à mi-score sinon), avec annonce.
+- **Changement de côté** : les deux moitiés d'écran s'échangent à chaque manche, et dans chaque
+  manche quand un joueur atteint le score réglé (6 par défaut, 0 = jamais), avec annonce.
+- **Tournoi** : poules (chacun contre tous) puis tableau final (finale, demies ou quarts selon le
+  nombre de joueurs, de 3 à 16). Tirage au sort ou selon l'ordre de la liste (têtes de série).
+  Classements automatiques, qualifiés en couleur, matchs lancés depuis le tournoi.
 - **Historique et statistiques** : chaque match terminé est enregistré (date, durée, scores) ;
   classement des joueurs (joués, victoires, défaites, %) et face-à-face. Les noms déjà utilisés
   sont proposés à la saisie. Appui long sur un match pour le supprimer.
