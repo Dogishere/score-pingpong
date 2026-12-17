@@ -2,6 +2,8 @@ package com.pingpong.score;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.res.Configuration;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.content.SharedPreferences;
 import android.os.Bundle;
@@ -9,7 +11,8 @@ import android.speech.tts.TextToSpeech;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.WindowManager;
-import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -33,7 +36,9 @@ public class MatchActivity extends Activity {
     private LinearLayout halves;
     private HistoryStore store;
     private long savedRecordId = -1;   // match déjà enregistré dans l'historique
-    private TextView nameA, nameB, gamesA, gamesB, pointsA, pointsB;
+    private LinearLayout halfA_, halfB_, dotsA, dotsB;
+    private View net;
+    private TextView nameA, nameB, pointsA, pointsB;
     private TextView serveA, serveB, flagA, flagB, status, history;
     private View undo;
     private AlertDialog endDialog;
@@ -42,7 +47,7 @@ public class MatchActivity extends Activity {
     private TextToSpeech tts;
     private boolean ttsReady = false;
     private boolean voiceOn = true;
-    private Button voiceButton;
+    private ImageButton voiceButton;
     private SharedPreferences prefs;
 
     @Override
@@ -70,8 +75,11 @@ public class MatchActivity extends Activity {
         halfB = findViewById(R.id.halfB);
         nameA = findViewById(R.id.nameA);
         nameB = findViewById(R.id.nameB);
-        gamesA = findViewById(R.id.gamesA);
-        gamesB = findViewById(R.id.gamesB);
+        halfA_ = findViewById(R.id.halfA);
+        halfB_ = findViewById(R.id.halfB);
+        dotsA = findViewById(R.id.dotsA);
+        dotsB = findViewById(R.id.dotsB);
+        net = findViewById(R.id.net);
         pointsA = findViewById(R.id.pointsA);
         pointsB = findViewById(R.id.pointsB);
         serveA = findViewById(R.id.serveA);
@@ -100,8 +108,63 @@ public class MatchActivity extends Activity {
         initTts(savedInstanceState == null);
         findViewById(R.id.quit).setOnClickListener(v -> confirmQuit());
 
+        applyOrientation();
         render();
         if (match.isMatchOver()) showEnd();
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        applyOrientation();
+        render();
+    }
+
+    /** Paysage : moitiés côte à côte. Portrait : l'une au-dessus de l'autre. */
+    private void applyOrientation() {
+        boolean land = getResources().getConfiguration().orientation
+                == Configuration.ORIENTATION_LANDSCAPE;
+        halves.setOrientation(land ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        int netSize = Ui.dp(this, 3);
+        net.setLayoutParams(land ? new LinearLayout.LayoutParams(netSize, -1)
+                : new LinearLayout.LayoutParams(-1, netSize));
+        for (LinearLayout h : new LinearLayout[]{halfA_, halfB_}) {
+            h.setLayoutParams(land ? new LinearLayout.LayoutParams(0, -1, 1f)
+                    : new LinearLayout.LayoutParams(-1, 0, 1f));
+        }
+        // En portrait, le bandeau passe sous les boutons du haut
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) status.getLayoutParams();
+        lp.topMargin = Ui.dp(this, land ? 18 : 64);
+        status.setLayoutParams(lp);
+        isLand = land;
+        float size = land ? 150 : 150;
+        pointsA.setTextSize(size);
+        pointsB.setTextSize(size);
+        lastOrder = null;   // forcer le replacement des moitiés
+    }
+
+    private Boolean lastOrder = null;
+    private boolean isLand = true;
+
+    /** Place les moitiés dans l'ordre (A puis B, ou B puis A après changement de côté). */
+    private void placeHalves(boolean swapped) {
+        if (lastOrder != null && lastOrder == swapped) return;
+        lastOrder = swapped;
+        halves.removeAllViews();
+        halves.addView(swapped ? halfB_ : halfA_);
+        halves.addView(net);
+        halves.addView(swapped ? halfA_ : halfB_);
+        // Marges selon la position à l'écran (la moitié du haut laisse la place au bandeau)
+        LinearLayout first = swapped ? halfB_ : halfA_;
+        LinearLayout second = swapped ? halfA_ : halfB_;
+        int side = Ui.dp(this, 16);
+        if (isLand) {
+            first.setPadding(side, Ui.dp(this, 64), side, Ui.dp(this, 48));
+            second.setPadding(side, Ui.dp(this, 64), side, Ui.dp(this, 48));
+        } else {
+            first.setPadding(side, Ui.dp(this, 110), side, Ui.dp(this, 16));
+            second.setPadding(side, Ui.dp(this, 16), side, Ui.dp(this, 52));
+        }
     }
 
     @SuppressWarnings("deprecation")
@@ -166,7 +229,7 @@ public class MatchActivity extends Activity {
     }
 
     private void updateVoiceButton() {
-        voiceButton.setText(voiceOn ? "🔊" : "🔇");
+        voiceButton.setImageResource(voiceOn ? R.drawable.ic_sound : R.drawable.ic_mute);
     }
 
     /** "7 à 5" (score du serveur d'abord, comme l'arbitre), ou "5 partout". */
@@ -269,58 +332,115 @@ public class MatchActivity extends Activity {
 
     private void render() {
         // Les deux moitiés s'échangent quand les joueurs changent de côté
-        halves.setLayoutDirection(match.sidesSwapped()
-                ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+        placeHalves(match.sidesSwapped());
 
         nameA.setText(match.name(Match.A));
         nameB.setText(match.name(Match.B));
         pointsA.setText(String.valueOf(match.points(Match.A)));
         pointsB.setText(String.valueOf(match.points(Match.B)));
 
-        if (match.bestOf() > 1) {
-            gamesA.setText("Manches : " + match.games(Match.A));
-            gamesB.setText("Manches : " + match.games(Match.B));
-        } else {
-            gamesA.setText("");
-            gamesB.setText("");
-        }
-
         boolean over = match.isMatchOver();
         int server = match.server();
-        serveA.setVisibility(!over && server == Match.A ? View.VISIBLE : View.INVISIBLE);
-        serveB.setVisibility(!over && server == Match.B ? View.VISIBLE : View.INVISIBLE);
-        halfA.setBackgroundColor(getColor(!over && server == Match.A ? R.color.player_a : R.color.player_a_dim));
-        halfB.setBackgroundColor(getColor(!over && server == Match.B ? R.color.player_b : R.color.player_b_dim));
+        boolean aServes = !over && server == Match.A;
+        boolean bServes = !over && server == Match.B;
 
-        flagA.setText(flag(Match.A));
-        flagB.setText(flag(Match.B));
+        // La moitié du serveur s'allume, l'autre s'assombrit
+        halfA.setBackgroundColor(getColor(aServes ? R.color.player_a : R.color.player_a_dim));
+        halfB.setBackgroundColor(getColor(bServes ? R.color.player_b : R.color.player_b_dim));
+        int textA = getColor(aServes ? R.color.text : R.color.player_a_soft);
+        int textB = getColor(bServes ? R.color.text : R.color.player_b_soft);
+        nameA.setTextColor(aServes ? getColor(R.color.text) : getColor(R.color.player_a_soft));
+        nameB.setTextColor(bServes ? getColor(R.color.text) : getColor(R.color.player_b_soft));
+        pointsA.setTextColor(textA);
+        pointsB.setTextColor(textB);
 
-        // Ligne d'état
+        serveA.setVisibility(aServes ? View.VISIBLE : View.GONE);
+        serveB.setVisibility(bServes ? View.VISIBLE : View.GONE);
+        setFlag(flagA, Match.A, aServes);
+        setFlag(flagB, Match.B, bServes);
+
+        // Manches gagnées : points pleins / vides
+        renderDots(dotsA, match.games(Match.A), aServes ? getColor(R.color.text)
+                : getColor(R.color.player_a_soft));
+        renderDots(dotsB, match.games(Match.B), bServes ? getColor(R.color.text)
+                : getColor(R.color.player_b_soft));
+
+        // Bandeau d'état
         StringBuilder s = new StringBuilder();
-        if (label != null) s.append("🏆 ").append(label).append(" · ");
+        if (label != null) s.append(label).append("  ·  ");
         if (over) {
             s.append("Match terminé");
         } else {
             if (match.bestOf() > 1) {
                 s.append("Manche ").append(match.currentGameIndex() + 1)
-                        .append("/").append(match.bestOf()).append(" · ");
+                        .append(" / ").append(match.bestOf()).append("  ·  ");
             }
             s.append(match.pointsToWin()).append(" pts");
-            if (match.isDeuce()) s.append(" · Égalité");
+            if (match.isDeuce()) s.append("  ·  Égalité");
+            else if (match.bestOf() > 1 && match.isDecidingGame()) s.append("  ·  Manche décisive");
         }
         status.setText(s);
 
-        // Scores des manches terminées
-        StringBuilder h = new StringBuilder();
+        // Scores des manches terminées (vainqueur de la manche en couleur)
+        android.text.SpannableStringBuilder h = new android.text.SpannableStringBuilder();
         for (int[] g : match.finishedGames()) {
-            if (h.length() > 0) h.append("   ");
-            h.append(g[Match.A]).append("-").append(g[Match.B]);
+            if (h.length() > 0) h.append("    ");
+            int startA = h.length();
+            h.append(String.valueOf(g[Match.A]));
+            if (g[Match.A] > g[Match.B]) {
+                h.setSpan(new android.text.style.ForegroundColorSpan(getColor(R.color.player_a_soft)),
+                        startA, h.length(), 0);
+            }
+            h.append("–");
+            int startB = h.length();
+            h.append(String.valueOf(g[Match.B]));
+            if (g[Match.B] > g[Match.A]) {
+                h.setSpan(new android.text.style.ForegroundColorSpan(getColor(R.color.player_b_soft)),
+                        startB, h.length(), 0);
+            }
         }
         history.setText(h);
         history.setVisibility(h.length() > 0 ? View.VISIBLE : View.GONE);
 
         undo.setEnabled(match.canUndo());
         undo.setAlpha(match.canUndo() ? 1f : 0.4f);
+    }
+
+    private void setFlag(TextView flag, int p, boolean serving) {
+        String f = flag(p);
+        flag.setText(f);
+        flag.setVisibility(f.isEmpty() ? View.GONE : View.VISIBLE);
+        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) flag.getLayoutParams();
+        lp.setMarginStart(serving ? Ui.dp(this, 8) : 0);
+        flag.setLayoutParams(lp);
+    }
+
+    private void renderDots(LinearLayout dots, int won, int color) {
+        dots.removeAllViews();
+        if (match.bestOf() <= 1) {
+            dots.setVisibility(View.GONE);
+            return;
+        }
+        dots.setVisibility(View.VISIBLE);
+        int need = match.gamesToWin();
+        int size = Ui.dp(this, 10);
+        for (int i = 0; i < need; i++) {
+            View d = new View(this);
+            GradientDrawable g = new GradientDrawable();
+            g.setShape(GradientDrawable.OVAL);
+            if (i < won) {
+                g.setColor(color);
+            } else {
+                g.setColor(0);
+                g.setStroke(Ui.dp(this, 2), (color & 0x00FFFFFF) | 0x99000000);
+            }
+            d.setBackground(g);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
+            if (i > 0) lp.setMarginStart(Ui.dp(this, 6));
+            dots.addView(d, lp);
+        }
+        dots.setContentDescription(won + " manche" + (won > 1 ? "s" : "") + " gagnée"
+                + (won > 1 ? "s" : "") + " sur " + need);
     }
 
     private String flag(int p) {

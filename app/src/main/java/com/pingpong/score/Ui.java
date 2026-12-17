@@ -77,13 +77,71 @@ public final class Ui {
     public static LinearLayout header(android.app.Activity a, String title) {
         LinearLayout h = new LinearLayout(a);
         h.setGravity(Gravity.CENTER_VERTICAL);
-        Button back = button(a, "←");
+        android.widget.ImageButton back = new android.widget.ImageButton(a);
+        back.setImageResource(R.drawable.ic_back);
+        back.setBackgroundResource(R.drawable.btn_bg);
+        back.setScaleType(android.widget.ImageView.ScaleType.CENTER);
+        back.setContentDescription("Retour");
         back.setOnClickListener(v -> a.onBackPressed());
-        h.addView(back);
-        TextView t = text(a, title, 24, R.color.text, true);
+        h.addView(back, new LinearLayout.LayoutParams(dp(a, 44), dp(a, 44)));
+        TextView t = text(a, title, 28, R.color.text, false);
+        t.setTypeface(condensed(a));
         t.setPadding(dp(a, 14), 0, 0, 0);
         t.setSingleLine(true);
         h.addView(t, new LinearLayout.LayoutParams(0, -2, 1f));
         return h;
+    }
+
+    /** Police des chiffres façon tableau d'affichage. */
+    public static android.graphics.Typeface condensed(Context c) {
+        return c.getResources().getFont(R.font.barlow_condensed_bold);
+    }
+
+    /**
+     * Remplit un groupe de segments (boutons côte à côte, un seul choisi).
+     * @param fill vrai : les segments se partagent toute la largeur.
+     */
+    public static TextView[] segments(Context c, LinearLayout group, String[] labels, boolean fill,
+                                      java.util.function.IntConsumer onPick) {
+        group.removeAllViews();
+        TextView[] segs = new TextView[labels.length];
+        for (int i = 0; i < labels.length; i++) {
+            final int idx = i;
+            TextView t = new TextView(c);
+            t.setText(labels[i]);
+            t.setGravity(Gravity.CENTER);
+            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, fill ? 17 : 13);
+            t.setTypeface(Typeface.DEFAULT_BOLD);
+            t.setSingleLine(true);
+            t.setClickable(true);
+            t.setFocusable(true);
+            int h = dp(c, fill ? 44 : 36);
+            LinearLayout.LayoutParams lp = fill
+                    ? new LinearLayout.LayoutParams(0, h, 1f)
+                    : new LinearLayout.LayoutParams(-2, h);
+            if (i > 0) lp.setMarginStart(dp(c, fill ? 6 : 4));
+            if (!fill) t.setPadding(dp(c, 10), 0, dp(c, 10), 0);
+            t.setOnClickListener(v -> onPick.accept(idx));
+            group.addView(t, lp);
+            segs[i] = t;
+        }
+        return segs;
+    }
+
+    /** Met en avant le segment choisi (jaune, ou gris si neutral). */
+    public static void select(Context c, TextView[] segs, int idx, boolean neutral) {
+        for (int i = 0; i < segs.length; i++) {
+            boolean on = i == idx;
+            segs[i].setBackgroundResource(on
+                    ? (neutral ? R.drawable.seg_on_neutral : R.drawable.seg_on) : 0);
+            segs[i].setSelected(on);
+            if (on) {
+                segs[i].setTextColor(c.getColor(neutral ? R.color.text : R.color.on_accent));
+            } else if (segs[i].getTag() instanceof Integer) {
+                segs[i].setTextColor((Integer) segs[i].getTag());
+            } else {
+                segs[i].setTextColor(c.getColor(R.color.text));
+            }
+        }
     }
 }

@@ -90,74 +90,108 @@ public class TournamentActivity extends Activity {
 
     // ---------- Affichage ----------
 
+    /** Onglet affiché : numéro de poule, ou TAB_BRACKET pour le tableau final. */
+    private static final int TAB_BRACKET = -1;
+    private Integer tab = null;
+    private boolean hadBracket = false;
+
     private void render() {
         Tournament t = tournament;
         content.removeAllViews();
         content.addView(Ui.header(this, t.name));
 
-        TextView progress = Ui.text(this, t.playedMatches() + " / " + t.totalMatches()
-                + " matchs joués  ·  manches en " + t.pointsToWin + " pts", 14, R.color.muted, false);
-        progress.setPadding(0, Ui.dp(this, 8), 0, 0);
-        content.addView(progress);
+        int pools = t.pools.size();
+        String phase = t.qualifiersPerPool() * pools == 2 ? "finale"
+                : t.qualifiersPerPool() * pools == 4 ? "demi-finales" : "quarts de finale";
+        TextView sub = Ui.text(this, t.players.size() + " joueurs  ·  "
+                + (pools == 1 ? "1 poule" : pools + " poules") + "  ·  " + phase
+                + "  ·  manches en " + t.pointsToWin, 13, R.color.muted, false);
+        sub.setPadding(Ui.dp(this, 58), 0, 0, 0);
+        content.addView(sub);
 
-        // Champion
-        if (t.isFinished()) {
-            LinearLayout champ = Ui.card(this);
-            champ.setGravity(Gravity.CENTER);
-            champ.setPadding(Ui.dp(this, 16), Ui.dp(this, 20), Ui.dp(this, 16), Ui.dp(this, 20));
-            ((LinearLayout.LayoutParams) champ.getLayoutParams()).topMargin = Ui.dp(this, 16);
-            champ.addView(Ui.text(this, "🏆", 48, R.color.text, false));
-            TextView w = Ui.text(this, t.name(t.champion()), 28, R.color.accent, true);
-            w.setGravity(Gravity.CENTER);
-            champ.addView(w);
-            champ.addView(Ui.text(this, "remporte le tournoi !", 16, R.color.text, false));
-            content.addView(champ);
-        }
+        // Progression
+        LinearLayout progRow = new LinearLayout(this);
+        progRow.setPadding(0, Ui.dp(this, 18), 0, Ui.dp(this, 6));
+        TextView phaseLabel = Ui.text(this, t.isFinished() ? "Terminé"
+                : t.rounds() == null ? "Poules" : "Tableau final", 12, R.color.muted, false);
+        progRow.addView(phaseLabel, new LinearLayout.LayoutParams(0, -2, 1f));
+        progRow.addView(Ui.text(this, t.playedMatches() + " / " + t.totalMatches() + " matchs",
+                12, R.color.muted, false));
+        content.addView(progRow);
+        android.widget.ProgressBar bar = new android.widget.ProgressBar(this, null,
+                android.R.attr.progressBarStyleHorizontal);
+        bar.setProgressDrawable(getDrawable(R.drawable.progress_track));
+        bar.setMax(Math.max(1, t.totalMatches()));
+        bar.setProgress(t.playedMatches());
+        content.addView(bar, new LinearLayout.LayoutParams(-1, Ui.dp(this, 6)));
 
-        // Matchs à jouer
+        // Champion, ou prochain match
         List<Tournament.TMatch> ready = t.readyMatches();
-        if (!ready.isEmpty()) {
-            content.addView(Ui.section(this, "À jouer maintenant"));
-            for (Tournament.TMatch m : ready) content.addView(readyCard(m));
-        }
-
-        // Tableau final
-        List<List<Tournament.TMatch>> rounds = t.rounds();
-        content.addView(Ui.section(this, "Tableau final"));
-        if (rounds == null) {
-            TextView wait = Ui.text(this, "Il sera créé automatiquement à la fin des poules : "
-                    + (t.pools.size() == 1 ? "les " + t.qualifiersPerPool() + " premiers"
-                    : "les " + t.qualifiersPerPool() + " premiers de chaque poule")
-                    + " se qualifient.", 15, R.color.muted, false);
-            content.addView(wait);
-        } else {
-            for (List<Tournament.TMatch> round : rounds) {
-                TextView rt = Ui.text(this, Tournament.roundName(round.size()), 16, R.color.text, true);
-                rt.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 6));
-                content.addView(rt);
-                LinearLayout card = Ui.card(this);
-                for (Tournament.TMatch m : round) card.addView(matchRow(m));
-                content.addView(card);
+        if (t.isFinished()) {
+            content.addView(championCard(t));
+        } else if (!ready.isEmpty()) {
+            content.addView(nextMatchCard(ready.get(0)));
+            if (ready.size() > 1) {
+                StringBuilder next = new StringBuilder("Ensuite : ");
+                for (int i = 1; i < Math.min(ready.size(), 4); i++) {
+                    Tournament.TMatch m = ready.get(i);
+                    if (i > 1) next.append(",  ");
+                    next.append(t.name(m.p1)).append(" – ").append(t.name(m.p2));
+                }
+                if (ready.size() > 4) next.append("…");
+                TextView nx = Ui.text(this, next.toString(), 13, R.color.muted, false);
+                nx.setPadding(0, Ui.dp(this, 8), 0, 0);
+                content.addView(nx);
             }
         }
 
-        // Poules
-        for (int p = 0; p < t.pools.size(); p++) {
-            content.addView(Ui.section(this, t.pools.size() == 1 ? "Poule"
-                    : "Poule " + Tournament.poolLetter(p)));
-            content.addView(standingsCard(p));
-            LinearLayout matches = Ui.card(this);
-            for (Tournament.TMatch m : t.poolMatches(p)) matches.addView(matchRow(m));
-            content.addView(matches);
+        // Onglets : poules + tableau (on bascule sur le tableau dès qu'il est créé)
+        if (tab == null) tab = t.rounds() != null ? TAB_BRACKET : 0;
+        else if (t.rounds() != null && !hadBracket) tab = TAB_BRACKET;
+        hadBracket = t.rounds() != null;
+        if (tab != TAB_BRACKET && tab >= pools) tab = 0;
+        String[] labels = new String[pools + 1];
+        for (int p = 0; p < pools; p++) {
+            labels[p] = pools == 1 ? "Poule" : (pools <= 3 ? "Poule " : "") + Tournament.poolLetter(p);
+        }
+        labels[pools] = "Tableau";
+        LinearLayout tabs = new LinearLayout(this);
+        tabs.setBackgroundResource(R.drawable.seg_bg);
+        tabs.setPadding(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-1, -2);
+        tlp.topMargin = Ui.dp(this, 20);
+        tlp.bottomMargin = Ui.dp(this, 12);
+        content.addView(tabs, tlp);
+        TextView[] segs = Ui.segments(this, tabs, labels, true, i -> {
+            tab = i == pools ? TAB_BRACKET : i;
+            render();
+        });
+        for (TextView sg : segs) {
+            sg.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14);
+            sg.setTag(getColor(R.color.muted));
+        }
+        Ui.select(this, segs, tab == TAB_BRACKET ? pools : tab, true);
+
+        if (tab == TAB_BRACKET) {
+            renderBracket(t);
+        } else {
+            content.addView(standingsCard(tab));
+            TextView res = Ui.section(this, "Matchs de la poule");
+            res.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 4));
+            content.addView(res);
+            LinearLayout mc = Ui.card(this);
+            for (Tournament.TMatch m : t.poolMatches(tab)) mc.addView(matchRow(m));
+            content.addView(mc);
         }
 
-        TextView hint = Ui.text(this, "Touche un match joué pour effacer son résultat.",
+        TextView hint = Ui.text(this, "Touche un match joué pour voir ou effacer son résultat.",
                 13, R.color.muted, false);
-        hint.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 16));
+        hint.setPadding(0, Ui.dp(this, 16), 0, Ui.dp(this, 16));
         content.addView(hint);
 
-        Button end = Ui.button(this, t.isFinished() ? "Terminer et créer un nouveau tournoi"
+        Button end = Ui.button(this, t.isFinished() ? "Fermer le tournoi"
                 : "Abandonner le tournoi");
+        end.setTextColor(getColor(t.isFinished() ? R.color.text : R.color.bad));
         end.setOnClickListener(v -> new AlertDialog.Builder(this)
                 .setMessage(t.isFinished()
                         ? "Fermer ce tournoi ? Les matchs restent dans l'historique."
@@ -170,6 +204,85 @@ public class TournamentActivity extends Activity {
                 .setNegativeButton("Annuler", null)
                 .show());
         content.addView(end);
+    }
+
+    private void renderBracket(Tournament t) {
+        List<List<Tournament.TMatch>> rounds = t.rounds();
+        if (rounds == null) {
+            TextView wait = Ui.text(this, "Le tableau sera créé automatiquement à la fin des poules : "
+                    + (t.pools.size() == 1 ? "les " + t.qualifiersPerPool() + " premiers"
+                    : "les " + t.qualifiersPerPool() + " premiers de chaque poule")
+                    + " se qualifient.", 15, R.color.muted, false);
+            content.addView(wait);
+            return;
+        }
+        for (List<Tournament.TMatch> round : rounds) {
+            TextView rt = Ui.section(this, Tournament.roundName(round.size()));
+            rt.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 6));
+            content.addView(rt);
+            LinearLayout card = Ui.card(this);
+            for (Tournament.TMatch m : round) card.addView(matchRow(m));
+            content.addView(card);
+        }
+    }
+
+    private View championCard(Tournament t) {
+        LinearLayout champ = Ui.card(this);
+        champ.setBackgroundResource(R.drawable.btn_primary);
+        champ.setGravity(Gravity.CENTER);
+        champ.setPadding(Ui.dp(this, 16), Ui.dp(this, 20), Ui.dp(this, 16), Ui.dp(this, 20));
+        ((LinearLayout.LayoutParams) champ.getLayoutParams()).topMargin = Ui.dp(this, 18);
+        android.widget.ImageView cup = new android.widget.ImageView(this);
+        cup.setImageResource(R.drawable.ic_trophy);
+        cup.setColorFilter(getColor(R.color.on_accent));
+        champ.addView(cup, new LinearLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40)));
+        TextView w = Ui.text(this, t.name(t.champion()), 34, R.color.on_accent, false);
+        w.setTypeface(Ui.condensed(this));
+        w.setGravity(Gravity.CENTER);
+        champ.addView(w);
+        champ.addView(Ui.text(this, "remporte le tournoi !", 16, R.color.on_accent, true));
+        return champ;
+    }
+
+    private View nextMatchCard(Tournament.TMatch m) {
+        LinearLayout c = Ui.card(this);
+        c.setBackgroundResource(R.drawable.btn_primary);
+        c.setPadding(Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16), Ui.dp(this, 16));
+        ((LinearLayout.LayoutParams) c.getLayoutParams()).topMargin = Ui.dp(this, 18);
+
+        int bo = tournament.bestOfFor(m);
+        TextView top = Ui.text(this, ("Prochain match  ·  " + label(m) + "  ·  " + bo
+                + (bo == 1 ? " manche" : " manches")).toUpperCase(java.util.Locale.FRANCE),
+                12, R.color.on_accent, true);
+        top.setLetterSpacing(0.06f);
+        c.addView(top);
+
+        LinearLayout names = new LinearLayout(this);
+        names.setGravity(Gravity.CENTER_VERTICAL);
+        names.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 12));
+        TextView a = Ui.text(this, tournament.name(m.p1), 30, R.color.on_accent, false);
+        a.setTypeface(Ui.condensed(this));
+        a.setSingleLine(true);
+        TextView vs = Ui.text(this, "contre", 16, R.color.on_accent, false);
+        vs.setAlpha(0.6f);
+        vs.setGravity(Gravity.CENTER);
+        TextView b = Ui.text(this, tournament.name(m.p2), 30, R.color.on_accent, false);
+        b.setTypeface(Ui.condensed(this));
+        b.setSingleLine(true);
+        b.setGravity(Gravity.END);
+        names.addView(a, new LinearLayout.LayoutParams(0, -2, 1f));
+        names.addView(vs, new LinearLayout.LayoutParams(Ui.dp(this, 64), -2));
+        names.addView(b, new LinearLayout.LayoutParams(0, -2, 1f));
+        c.addView(names);
+
+        TextView go = Ui.text(this, "▶  Lancer le match", 16, R.color.accent, true);
+        go.setGravity(Gravity.CENTER);
+        go.setBackgroundResource(R.drawable.pill_dark);
+        go.setClickable(true);
+        go.setFocusable(true);
+        go.setOnClickListener(v -> play(m));
+        c.addView(go, new LinearLayout.LayoutParams(-1, Ui.dp(this, 48)));
+        return c;
     }
 
     private String label(Tournament.TMatch m) {
@@ -257,36 +370,59 @@ public class TournamentActivity extends Activity {
     private View standingsCard(int pool) {
         Tournament t = tournament;
         LinearLayout c = Ui.card(this);
-        c.addView(standingsRow(true, "", "Joueur", "J", "V", "D", "±M", false));
+        c.addView(standingsRow(true, -1, "Joueur", "J", "V", "±M", false, 0));
         List<Tournament.Row> rows = t.standings(pool);
         boolean started = false;
         for (Tournament.Row r : rows) if (r.played > 0) started = true;
         for (int i = 0; i < rows.size(); i++) {
             Tournament.Row r = rows.get(i);
             boolean qualified = started && i < t.qualifiersPerPool();
+            if (i > 0) {
+                View sep = new View(this);
+                boolean cut = i == t.qualifiersPerPool();
+                if (cut) sep.setBackgroundResource(R.drawable.qualif_line);
+                else sep.setBackgroundColor(getColor(R.color.line));
+                sep.setLayerType(View.LAYER_TYPE_SOFTWARE, null);   // pointillés
+                c.addView(sep, new LinearLayout.LayoutParams(-1, Ui.dp(this, cut ? 3 : 1)));
+            }
             String diff = (r.gameDiff() > 0 ? "+" : "") + r.gameDiff();
-            c.addView(standingsRow(false, String.valueOf(i + 1), t.name(r.player),
-                    String.valueOf(r.played), String.valueOf(r.wins), String.valueOf(r.losses),
-                    diff, qualified));
+            c.addView(standingsRow(false, i + 1, t.name(r.player), String.valueOf(r.played),
+                    String.valueOf(r.wins), diff, qualified, r.gameDiff()));
         }
         return c;
     }
 
-    private View standingsRow(boolean header, String rank, String name, String j, String v,
-                              String d, String diff, boolean qualified) {
+    private View standingsRow(boolean header, int rank, String name, String j, String v,
+                              String diff, boolean qualified, int diffValue) {
         LinearLayout line = new LinearLayout(this);
-        line.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 4));
-        int color = header ? R.color.muted : (qualified ? R.color.accent : R.color.text);
-        int size = header ? 13 : 16;
-        TextView rk = Ui.text(this, rank, size, color, true);
-        line.addView(rk, new LinearLayout.LayoutParams(Ui.dp(this, 26), -2));
-        TextView n = Ui.text(this, name, size, color, !header);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        line.setMinimumHeight(Ui.dp(this, header ? 28 : 46));
+        int size = header ? 11 : 16;
+        int color = header ? R.color.muted : R.color.text;
+
+        TextView rk = Ui.text(this, rank > 0 ? String.valueOf(rank) : "", header ? 11 : 12,
+                qualified ? R.color.on_accent : R.color.muted, true);
+        rk.setGravity(Gravity.CENTER);
+        if (qualified) rk.setBackgroundResource(R.drawable.pill_accent);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22));
+        rlp.setMarginEnd(Ui.dp(this, 10));
+        line.addView(rk, rlp);
+
+        TextView n = Ui.text(this, header ? name.toUpperCase(java.util.Locale.FRANCE) : name,
+                size, color, !header && qualified);
         n.setSingleLine(true);
+        if (header) n.setLetterSpacing(0.06f);
         line.addView(n, new LinearLayout.LayoutParams(0, -2, 1f));
-        for (String s : new String[]{j, v, d, diff}) {
-            TextView t = Ui.text(this, s, size, color, false);
-            t.setGravity(Gravity.END);
-            line.addView(t, new LinearLayout.LayoutParams(Ui.dp(this, 42), -2));
+
+        String[] cols = {j, v, diff};
+        for (int k = 0; k < cols.length; k++) {
+            int col = color;
+            if (!header && k == 0) col = R.color.muted;
+            if (!header && k == 2) col = diffValue > 0 ? R.color.good
+                    : diffValue < 0 ? R.color.bad : R.color.muted;
+            TextView tv = Ui.text(this, cols[k], size, col, !header && k == 1);
+            tv.setGravity(Gravity.END);
+            line.addView(tv, new LinearLayout.LayoutParams(Ui.dp(this, k == 2 ? 46 : 36), -2));
         }
         return line;
     }

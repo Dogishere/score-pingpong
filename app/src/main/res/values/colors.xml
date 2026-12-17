@@ -1,13 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg">#FF101418</color>
-    <color name="card">#FF1C232B</color>
-    <color name="text">#FFF2F4F7</color>
-    <color name="muted">#FF8A96A3</color>
-    <color name="player_a">#FF1F5FAD</color>
-    <color name="player_a_dim">#FF16324F</color>
-    <color name="player_b">#FFC2521B</color>
-    <color name="player_b_dim">#FF4A2615</color>
-    <color name="accent">#FFFFC93C</color>
-    <color name="icon_bg">#FF1F5FAD</color>
+    <!-- Fond et surfaces -->
+    <color name="bg">#FF0B1220</color>
+    <color name="card">#FF162033</color>
+    <color name="line">#FF24304A</color>
+    <color name="text">#FFF4F6FA</color>
+    <color name="muted">#FF8FA0BA</color>
+    <color name="accent">#FFF5C518</color>
+    <color name="on_accent">#FF0B1220</color>
+    <color name="good">#FF7EE2A8</color>
+    <color name="bad">#FFFF8F8F</color>
+
+    <!-- Joueur A : bleu -->
+    <color name="player_a">#FF1D4ED8</color>
+    <color name="player_a_dim">#FF12224A</color>
+    <color name="player_a_soft">#FF93B4FF</color>
+    <color name="player_a_dot">#FF3B6BF5</color>
+
+    <!-- Joueur B : orange -->
+    <color name="player_b">#FFEA580C</color>
+    <color name="player_b_dim">#FF3A1F12</color>
+    <color name="player_b_soft">#FFFB8A4E</color>
+
+    <color name="icon_bg">#FF1D4ED8</color>
 </resources>
