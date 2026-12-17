@@ -65,6 +65,14 @@
             android:layout_weight="1" />
 
         <ImageButton
+            android:id="@+id/effects"
+            style="@style/CircleButton"
+            android:layout_marginEnd="8dp"
+            android:contentDescription="Sons d\'animation"
+            android:src="@drawable/ic_sparkle"
+            android:tint="@color/accent" />
+
+        <ImageButton
             android:id="@+id/voice"
             style="@style/CircleButton"
             android:layout_marginEnd="8dp"
@@ -123,4 +131,25 @@
         android:textColor="@color/text"
         android:textSize="13sp"
         android:textStyle="bold" />
+
+    <!-- Panneau des sons d'animation (ouvert par le bouton ✨) -->
+    <HorizontalScrollView
+        android:id="@+id/effectsPanel"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
+        android:layout_marginBottom="52dp"
+        android:background="@drawable/panel_bg"
+        android:padding="8dp"
+        android:scrollbars="none"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/effectsRow"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal" />
+    </HorizontalScrollView>
 </FrameLayout>

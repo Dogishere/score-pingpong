@@ -44,6 +44,15 @@ public class MatchActivity extends Activity {
 
     // Annonce vocale
     private Announcer announcer;
+
+    // Sons d'animation (bouton ✨) : emoji affiché → fichier res/raw
+    private static final String[] EFFECT_EMOJIS = {"🔥", "👏", "🎉", "💥", "😂", "😱", "🚀"};
+    private static final int[] EFFECT_SOUNDS = {R.raw.a_1, R.raw.a_2, R.raw.a_3, R.raw.a_4,
+            R.raw.a_5, R.raw.a_6, R.raw.a_7};
+    private android.media.SoundPool effectsPool;
+    private final int[] effectIds = new int[EFFECT_SOUNDS.length];
+    private int effectStream = 0;
+    private View effectsPanel;
     private boolean voiceOn = true;
     private ImageButton voiceButton;
     private SharedPreferences prefs;
@@ -105,6 +114,7 @@ public class MatchActivity extends Activity {
         voiceButton.setOnClickListener(v -> toggleVoice());
         updateVoiceButton();
         initVoice(savedInstanceState == null);
+        initEffects();
         findViewById(R.id.quit).setOnClickListener(v -> confirmQuit());
 
         applyOrientation();
@@ -184,10 +194,53 @@ public class MatchActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (announcer != null) announcer.release();
+        if (effectsPool != null) effectsPool.release();
         super.onDestroy();
     }
 
     // ---------- Voix ----------
+
+    private void initEffects() {
+        effectsPool = new android.media.SoundPool.Builder()
+                .setMaxStreams(2)
+                .setAudioAttributes(new android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_GAME)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build())
+                .build();
+        for (int i = 0; i < EFFECT_SOUNDS.length; i++) {
+            effectIds[i] = effectsPool.load(this, EFFECT_SOUNDS[i], 1);
+        }
+
+        effectsPanel = findViewById(R.id.effectsPanel);
+        LinearLayout row = findViewById(R.id.effectsRow);
+        int size = Ui.dp(this, 56);
+        for (int i = 0; i < EFFECT_EMOJIS.length; i++) {
+            final int idx = i;
+            TextView b = new TextView(this);
+            b.setText(EFFECT_EMOJIS[i]);
+            b.setTextSize(28);
+            b.setGravity(android.view.Gravity.CENTER);
+            b.setBackgroundResource(R.drawable.emoji_btn);
+            b.setClickable(true);
+            b.setFocusable(true);
+            b.setContentDescription("Son " + (i + 1));
+            b.setOnClickListener(v -> playEffect(idx, v));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
+            if (i > 0) lp.setMarginStart(Ui.dp(this, 8));
+            row.addView(b, lp);
+        }
+        findViewById(R.id.effects).setOnClickListener(v -> effectsPanel.setVisibility(
+                effectsPanel.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE));
+    }
+
+    /** Joue un son d'animation (coupe le précédent et l'annonce en cours). */
+    private void playEffect(int idx, View v) {
+        v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+        if (announcer != null) announcer.stop();
+        if (effectStream != 0) effectsPool.stop(effectStream);
+        effectStream = effectsPool.play(effectIds[idx], 1f, 1f, 1, 0, 1f);
+    }
 
     private void initVoice(boolean announceStart) {
         announcer = new Announcer(this);
