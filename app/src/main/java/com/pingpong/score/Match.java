@@ -24,6 +24,7 @@ public class Match implements Serializable {
     private final int pointsToWin;     // ex. 5, 11, 21
     private final boolean winByTwo;
     private final int firstServer;     // A ou B, premier serveur du match
+    private final long startTime = System.currentTimeMillis();
 
     private int[] points = new int[2];
     private int[] games = new int[2];
@@ -124,6 +125,33 @@ public class Match implements Serializable {
     public boolean hasMatchPoint(int player) {
         return hasGamePoint(player) && games[player] == gamesToWin() - 1;
     }
+
+    // ---- Côtés ----
+
+    /** Manche décisive : les deux joueurs sont à une manche de la victoire. */
+    public boolean isDecidingGame() {
+        return !isMatchOver()
+                && games[A] == gamesToWin() - 1 && games[B] == gamesToWin() - 1;
+    }
+
+    /** Score auquel on change de côté dans la manche décisive (5 en 11 points). */
+    public int switchAt() {
+        return pointsToWin == 11 ? 5 : Math.max(1, (pointsToWin + 1) / 2);
+    }
+
+    /**
+     * Vrai si les joueurs ont changé de côté par rapport au début du match :
+     * changement à chaque manche, plus un changement en cours de manche décisive.
+     */
+    public boolean sidesSwapped() {
+        boolean swapped = currentGameIndex() % 2 == 1;
+        if (isDecidingGame() && Math.max(points[A], points[B]) >= switchAt()) {
+            swapped = !swapped;
+        }
+        return swapped;
+    }
+
+    public long startTime() { return startTime; }
 
     public static int other(int p) { return p == A ? B : A; }
 

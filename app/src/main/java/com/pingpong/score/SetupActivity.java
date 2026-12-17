@@ -6,6 +6,8 @@ import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.widget.ArrayAdapter;
+import android.widget.AutoCompleteTextView;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
@@ -14,12 +16,14 @@ import android.widget.RadioGroup;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.util.List;
 import java.util.Random;
 
 /** Écran de réglage du match. Les derniers réglages sont mémorisés. */
 public class SetupActivity extends Activity {
 
-    private EditText nameA, nameB, points;
+    private AutoCompleteTextView nameA, nameB;
+    private EditText points;
     private CheckBox winByTwo;
     private RadioGroup bestOf, firstServer;
     private TextView bestOfHint;
@@ -67,6 +71,30 @@ public class SetupActivity extends Activity {
         updateHint();
 
         findViewById(R.id.start).setOnClickListener(v -> start());
+        findViewById(R.id.history).setOnClickListener(v ->
+                startActivity(new Intent(this, HistoryActivity.class)));
+
+        // Afficher la liste des joueurs connus en touchant le champ
+        nameA.setOnClickListener(v -> showNames(nameA));
+        nameB.setOnClickListener(v -> showNames(nameB));
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // Noms des joueurs déjà enregistrés dans l'historique
+        List<String> names = new Stats(new HistoryStore(this).load()).names();
+        nameA.setAdapter(new ArrayAdapter<>(this,
+                android.R.layout.simple_dropdown_item_1line, names));
+        nameB.setAdapter(new ArrayAdapter<>(this,
+                android.R.layout.simple_dropdown_item_1line, names));
+    }
+
+    private void showNames(AutoCompleteTextView field) {
+        if (field.getAdapter() != null && field.getAdapter().getCount() > 0
+                && field.getText().length() == 0) {
+            field.showDropDown();
+        }
     }
 
     private void setQuick(int buttonId, int value) {

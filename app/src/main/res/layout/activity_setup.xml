@@ -22,14 +22,16 @@
         <!-- Joueurs -->
         <TextView style="@style/Label" android:text="Joueurs" />
 
-        <EditText
+        <AutoCompleteTextView
             android:id="@+id/nameA"
+            android:completionThreshold="1"
             style="@style/Field"
             android:hint="Joueur 1"
             android:inputType="textPersonName|textCapWords" />
 
-        <EditText
+        <AutoCompleteTextView
             android:id="@+id/nameB"
+            android:completionThreshold="1"
             style="@style/Field"
             android:layout_marginTop="8dp"
             android:hint="Joueur 2"
@@ -116,5 +118,16 @@
             android:textColor="#FF101418"
             android:textSize="18sp"
             android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/history"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/btn_bg"
+            android:text="📊 Historique et statistiques"
+            android:textAllCaps="false"
+            android:textColor="@color/text"
+            android:textSize="16sp" />
     </LinearLayout>
 </ScrollView>

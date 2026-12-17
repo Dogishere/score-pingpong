@@ -10,6 +10,7 @@ import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -24,6 +25,9 @@ public class MatchActivity extends Activity {
 
     private Match match;
     private View halfA, halfB;
+    private LinearLayout halves;
+    private HistoryStore store;
+    private long savedRecordId = -1;   // match déjà enregistré dans l'historique
     private TextView nameA, nameB, gamesA, gamesB, pointsA, pointsB;
     private TextView serveA, serveB, flagA, flagB, status, history;
     private View undo;
@@ -50,6 +54,11 @@ public class MatchActivity extends Activity {
             return;
         }
 
+        store = new HistoryStore(this);
+        if (savedInstanceState != null) {
+            savedRecordId = savedInstanceState.getLong("savedRecordId", -1);
+        }
+        halves = findViewById(R.id.halves);
         halfA = findViewById(R.id.halfA);
         halfB = findViewById(R.id.halfB);
         nameA = findViewById(R.id.nameA);
@@ -70,6 +79,7 @@ public class MatchActivity extends Activity {
         halfB.setOnClickListener(v -> point(Match.B, v));
         undo.setOnClickListener(v -> {
             if (match.undo()) {
+                unsaveIfReopened();
                 render();
                 speak("Point annulé. " + scoreText());
             }
@@ -99,6 +109,7 @@ public class MatchActivity extends Activity {
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putSerializable(EXTRA_MATCH, match);
+        out.putLong("savedRecordId", savedRecordId);
     }
 
     @Override
@@ -205,12 +216,15 @@ public class MatchActivity extends Activity {
     private void point(int player, View v) {
         if (match.isMatchOver()) return;
         int gamesBefore = match.currentGameIndex();
+        boolean swappedBefore = match.sidesSwapped();
         match.addPoint(player);
+        boolean sideChange = !match.isMatchOver() && match.sidesSwapped() != swappedBefore;
         v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
         render();
 
         if (match.isMatchOver()) {
             v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            saveToHistory();
             speak(matchEndText());
             showEnd();
         } else if (match.currentGameIndex() > gamesBefore) {
@@ -221,13 +235,36 @@ public class MatchActivity extends Activity {
                     Toast.LENGTH_SHORT).show();
             speak("Manche pour " + match.name(player) + ", "
                     + last[player] + " à " + last[Match.other(player)] + ". "
-                    + gamesText() + " Service " + match.name(match.server()) + ".");
+                    + gamesText() + (sideChange ? " Changement de côté." : "")
+                    + " Service " + match.name(match.server()) + ".");
+        } else if (sideChange) {
+            Toast.makeText(this, "↔ Changement de côté", Toast.LENGTH_LONG).show();
+            speak("Changement de côté. " + scoreText());
         } else {
             speak(scoreText());
         }
     }
 
+    private void saveToHistory() {
+        if (savedRecordId == match.startTime()) return;
+        MatchRecord r = MatchRecord.fromMatch(match, System.currentTimeMillis());
+        store.add(r);
+        savedRecordId = r.id;
+    }
+
+    /** Si on annule le point gagnant, le match n'est plus terminé : on le retire. */
+    private void unsaveIfReopened() {
+        if (savedRecordId != -1 && !match.isMatchOver()) {
+            store.remove(savedRecordId);
+            savedRecordId = -1;
+        }
+    }
+
     private void render() {
+        // Les deux moitiés s'échangent quand les joueurs changent de côté
+        halves.setLayoutDirection(match.sidesSwapped()
+                ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+
         nameA.setText(match.name(Match.A));
         nameB.setText(match.name(Match.B));
         pointsA.setText(String.valueOf(match.points(Match.A)));
@@ -306,6 +343,7 @@ public class MatchActivity extends Activity {
                 .setNegativeButton("Nouveau match", (d, i) -> finish())
                 .setNeutralButton("Annuler le point", (d, i) -> {
                     match.undo();
+                    unsaveIfReopened();
                     render();
                     speak("Point annulé. " + scoreText());
                 })
@@ -314,6 +352,7 @@ public class MatchActivity extends Activity {
 
     /** Même réglages, on rejoue (le service de départ est tiré au sort). */
     private void rematch() {
+        savedRecordId = -1;
         match = new Match(match.name(Match.A), match.name(Match.B), match.bestOf(),
                 match.pointsToWin(), match.winByTwo(), new Random().nextInt(2));
         Toast.makeText(this, match.name(match.server()) + " commence au service",
