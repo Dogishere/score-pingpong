@@ -12,6 +12,8 @@ Android 8.0 ou plus récent.
 - Service automatique : changement tous les 2 points, puis à chaque point à l'égalité
   (10-10 en 11 points, 4-4 en 5 points). Le serveur de départ alterne à chaque manche.
 - Indication « Balle de manche » / « Balle de match » et rappel des scores des manches.
+- **Voix enregistrée** (res/raw : v_* pour les mots, n_* pour les noms de joueurs) ;
+  la voix du téléphone prend le relais pour ce qui n'est pas enregistré.
 - **Annonce vocale** du score (score du serveur en premier, puis qui sert), des balles de manche/match,
   des fins de manche et du vainqueur. Bouton 🔊 / 🔇 pour couper le son.
 - **Changement de côté** : les deux moitiés d'écran s'échangent à chaque manche, et dans chaque

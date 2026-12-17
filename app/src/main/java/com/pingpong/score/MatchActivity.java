@@ -7,7 +7,6 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.content.SharedPreferences;
 import android.os.Bundle;
-import android.speech.tts.TextToSpeech;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.WindowManager;
@@ -44,8 +43,7 @@ public class MatchActivity extends Activity {
     private AlertDialog endDialog;
 
     // Annonce vocale
-    private TextToSpeech tts;
-    private boolean ttsReady = false;
+    private Announcer announcer;
     private boolean voiceOn = true;
     private ImageButton voiceButton;
     private SharedPreferences prefs;
@@ -96,7 +94,8 @@ public class MatchActivity extends Activity {
             if (match.undo()) {
                 unsaveIfReopened();
                 render();
-                speak("Point annulé. " + scoreText());
+                say(match.isMatchOver() ? matchEndPhrase()
+                        : addScore(new Phrase().word("point_annule", "Point annulé").pause()));
             }
         });
 
@@ -105,7 +104,7 @@ public class MatchActivity extends Activity {
         voiceButton = findViewById(R.id.voice);
         voiceButton.setOnClickListener(v -> toggleVoice());
         updateVoiceButton();
-        initTts(savedInstanceState == null);
+        initVoice(savedInstanceState == null);
         findViewById(R.id.quit).setOnClickListener(v -> confirmQuit());
 
         applyOrientation();
@@ -184,48 +183,35 @@ public class MatchActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        if (tts != null) {
-            tts.stop();
-            tts.shutdown();
-        }
+        if (announcer != null) announcer.release();
         super.onDestroy();
     }
 
     // ---------- Voix ----------
 
-    private void initTts(boolean announceStart) {
-        tts = new TextToSpeech(this, status -> {
-            if (status != TextToSpeech.SUCCESS) {
-                Toast.makeText(this, "Synthèse vocale indisponible sur ce téléphone",
-                        Toast.LENGTH_LONG).show();
-                return;
-            }
-            int res = tts.setLanguage(Locale.FRANCE);
-            if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
-                res = tts.setLanguage(Locale.FRENCH);
-            }
-            if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
-                Toast.makeText(this, "Voix française absente : installe-la dans "
-                        + "Paramètres > Synthèse vocale", Toast.LENGTH_LONG).show();
-            }
-            ttsReady = true;
-            if (announceStart && !match.isMatchOver() && !match.canUndo()) {
-                speak("Début du match. Service " + match.name(match.server()) + ".");
-            }
-        });
+    private void initVoice(boolean announceStart) {
+        announcer = new Announcer(this);
+        if (announceStart) {
+            announcer.whenReady(() -> {
+                if (!match.isMatchOver() && !match.canUndo()) {
+                    say(new Phrase().word("debut_match", "Début du match").pause()
+                            .word("service", "Service").name(match.name(match.server())));
+                }
+            });
+        }
     }
 
-    private void speak(String text) {
-        if (!voiceOn || !ttsReady || tts == null) return;
-        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "score");
+    private void say(Phrase p) {
+        if (!voiceOn || announcer == null) return;
+        announcer.play(p);
     }
 
     private void toggleVoice() {
         voiceOn = !voiceOn;
         prefs.edit().putBoolean("voice", voiceOn).apply();
         updateVoiceButton();
-        if (!voiceOn && tts != null) tts.stop();
-        if (voiceOn) speak(scoreText());
+        if (!voiceOn && announcer != null) announcer.stop();
+        if (voiceOn) say(scorePhrase());
     }
 
     private void updateVoiceButton() {
@@ -233,49 +219,58 @@ public class MatchActivity extends Activity {
     }
 
     /** "7 à 5" (score du serveur d'abord, comme l'arbitre), ou "5 partout". */
-    private static String pair(int first, int second) {
-        return first == second ? first + " partout" : first + " à " + second;
+    private static Phrase pair(Phrase p, int first, int second) {
+        if (first == second) return p.num(first).word("partout", "partout");
+        return p.num(first).word("a", "à").num(second);
     }
 
     /** Annonce du score en cours : score, serveur, balle de manche/match. */
-    private String scoreText() {
-        if (match.isMatchOver()) return matchEndText();
+    private Phrase scorePhrase() {
+        if (match.isMatchOver()) return matchEndPhrase();
+        return addScore(new Phrase());
+    }
+
+    private Phrase addScore(Phrase p) {
         int srv = match.server();
-        int rcv = Match.other(srv);
-        StringBuilder t = new StringBuilder();
-        t.append(pair(match.points(srv), match.points(rcv)))
-                .append(". Service ").append(match.name(srv)).append(".");
-        for (int p = Match.A; p <= Match.B; p++) {
-            if (match.hasMatchPoint(p)) {
-                t.append(" Balle de match pour ").append(match.name(p)).append(".");
-            } else if (match.hasGamePoint(p)) {
-                t.append(" Balle de manche pour ").append(match.name(p)).append(".");
+        pair(p, match.points(srv), match.points(Match.other(srv)));
+        p.pause().word("service", "Service").name(match.name(srv));
+        for (int pl = Match.A; pl <= Match.B; pl++) {
+            if (match.hasMatchPoint(pl)) {
+                p.pause().word("balle_match", "Balle de match pour").name(match.name(pl));
+            } else if (match.hasGamePoint(pl)) {
+                p.pause().word("balle_manche", "Balle de manche pour").name(match.name(pl));
             }
         }
-        return t.toString();
+        return p;
     }
 
-    private String gamesText() {
+    /** "Ali mène 2 manches à 1" ou "1 manche partout". */
+    private Phrase addGames(Phrase p) {
         int a = match.games(Match.A), b = match.games(Match.B);
-        if (a == b) return a + (a > 1 ? " manches" : " manche") + " partout.";
+        if (a == b) {
+            return p.count(a).word(a > 1 ? "manches" : "manche", a > 1 ? "manches" : "manche")
+                    .word("partout", "partout");
+        }
         int lead = a > b ? Match.A : Match.B;
         int hi = Math.max(a, b), lo = Math.min(a, b);
-        return match.name(lead) + " mène " + hi + (hi > 1 ? " manches" : " manche")
-                + " à " + lo + ".";
+        return p.name(match.name(lead)).word("mene", "mène").count(hi)
+                .word(hi > 1 ? "manches" : "manche", hi > 1 ? "manches" : "manche")
+                .word("a", "à").num(lo);
     }
 
-    private String matchEndText() {
+    /** "Ali gagne le match, 2 manches à 1". */
+    private Phrase matchEndPhrase() {
         int w = match.matchWinner();
         int l = Match.other(w);
-        StringBuilder t = new StringBuilder(match.name(w)).append(" gagne le match");
+        Phrase p = new Phrase().name(match.name(w)).word("gagne_match", "gagne le match").pause();
         if (match.bestOf() > 1) {
-            t.append(", ").append(match.games(w)).append(" manches à ").append(match.games(l));
+            p.count(match.games(w)).word("manches", "manches").word("a", "à").num(match.games(l));
         } else {
             List<int[]> g = match.finishedGames();
             int[] last = g.get(g.size() - 1);
-            t.append(", ").append(last[w]).append(" à ").append(last[l]);
+            p.num(last[w]).word("a", "à").num(last[l]);
         }
-        return t.append(" !").toString();
+        return p;
     }
 
     @Override
@@ -295,7 +290,7 @@ public class MatchActivity extends Activity {
         if (match.isMatchOver()) {
             v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
             saveToHistory();
-            speak(matchEndText());
+            say(matchEndPhrase());
             showEnd();
         } else if (match.currentGameIndex() > gamesBefore) {
             List<int[]> g = match.finishedGames();
@@ -303,15 +298,18 @@ public class MatchActivity extends Activity {
             Toast.makeText(this, "Manche pour " + match.name(player) + " ("
                     + last[player] + "-" + last[Match.other(player)] + ")",
                     Toast.LENGTH_SHORT).show();
-            speak("Manche pour " + match.name(player) + ", "
-                    + last[player] + " à " + last[Match.other(player)] + ". "
-                    + gamesText() + (sideChange ? " Changement de côté." : "")
-                    + " Service " + match.name(match.server()) + ".");
+            Phrase ph = new Phrase().word("manche_pour", "Manche pour").name(match.name(player))
+                    .pause().num(last[player]).word("a", "à").num(last[Match.other(player)])
+                    .pause();
+            addGames(ph).pause();
+            if (sideChange) ph.word("changement_cote", "Changement de côté").pause();
+            ph.word("service", "Service").name(match.name(match.server()));
+            say(ph);
         } else if (sideChange) {
             Toast.makeText(this, "↔ Changement de côté", Toast.LENGTH_LONG).show();
-            speak("Changement de côté. " + scoreText());
+            say(addScore(new Phrase().word("changement_cote", "Changement de côté").pause()));
         } else {
-            speak(scoreText());
+            say(scorePhrase());
         }
     }
 
@@ -484,7 +482,8 @@ public class MatchActivity extends Activity {
                     match.undo();
                     unsaveIfReopened();
                     render();
-                    speak("Point annulé. " + scoreText());
+                    say(match.isMatchOver() ? matchEndPhrase()
+                        : addScore(new Phrase().word("point_annule", "Point annulé").pause()));
                 })
                 .show();
     }
@@ -498,7 +497,8 @@ public class MatchActivity extends Activity {
         Toast.makeText(this, match.name(match.server()) + " commence au service",
                 Toast.LENGTH_LONG).show();
         render();
-        speak("Revanche ! Service " + match.name(match.server()) + ".");
+        say(new Phrase().word("revanche", "Revanche").pause()
+                .word("service", "Service").name(match.name(match.server())));
     }
 
     private void confirmQuit() {
