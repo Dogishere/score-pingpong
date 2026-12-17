@@ -3,14 +3,18 @@ package com.pingpong.score;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.os.Build;
+import android.content.SharedPreferences;
 import android.os.Bundle;
+import android.speech.tts.TextToSpeech;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.Button;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Random;
 
 /** Écran de comptage : on touche la moitié d'un joueur pour lui donner le point. */
@@ -24,6 +28,13 @@ public class MatchActivity extends Activity {
     private TextView serveA, serveB, flagA, flagB, status, history;
     private View undo;
     private AlertDialog endDialog;
+
+    // Annonce vocale
+    private TextToSpeech tts;
+    private boolean ttsReady = false;
+    private boolean voiceOn = true;
+    private Button voiceButton;
+    private SharedPreferences prefs;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -58,8 +69,18 @@ public class MatchActivity extends Activity {
         halfA.setOnClickListener(v -> point(Match.A, v));
         halfB.setOnClickListener(v -> point(Match.B, v));
         undo.setOnClickListener(v -> {
-            if (match.undo()) render();
+            if (match.undo()) {
+                render();
+                speak("Point annulé. " + scoreText());
+            }
         });
+
+        prefs = getSharedPreferences("settings", MODE_PRIVATE);
+        voiceOn = prefs.getBoolean("voice", true);
+        voiceButton = findViewById(R.id.voice);
+        voiceButton.setOnClickListener(v -> toggleVoice());
+        updateVoiceButton();
+        initTts(savedInstanceState == null);
         findViewById(R.id.quit).setOnClickListener(v -> confirmQuit());
 
         render();
@@ -81,6 +102,102 @@ public class MatchActivity extends Activity {
     }
 
     @Override
+    protected void onDestroy() {
+        if (tts != null) {
+            tts.stop();
+            tts.shutdown();
+        }
+        super.onDestroy();
+    }
+
+    // ---------- Voix ----------
+
+    private void initTts(boolean announceStart) {
+        tts = new TextToSpeech(this, status -> {
+            if (status != TextToSpeech.SUCCESS) {
+                Toast.makeText(this, "Synthèse vocale indisponible sur ce téléphone",
+                        Toast.LENGTH_LONG).show();
+                return;
+            }
+            int res = tts.setLanguage(Locale.FRANCE);
+            if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                res = tts.setLanguage(Locale.FRENCH);
+            }
+            if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                Toast.makeText(this, "Voix française absente : installe-la dans "
+                        + "Paramètres > Synthèse vocale", Toast.LENGTH_LONG).show();
+            }
+            ttsReady = true;
+            if (announceStart && !match.isMatchOver() && !match.canUndo()) {
+                speak("Début du match. Service " + match.name(match.server()) + ".");
+            }
+        });
+    }
+
+    private void speak(String text) {
+        if (!voiceOn || !ttsReady || tts == null) return;
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "score");
+    }
+
+    private void toggleVoice() {
+        voiceOn = !voiceOn;
+        prefs.edit().putBoolean("voice", voiceOn).apply();
+        updateVoiceButton();
+        if (!voiceOn && tts != null) tts.stop();
+        if (voiceOn) speak(scoreText());
+    }
+
+    private void updateVoiceButton() {
+        voiceButton.setText(voiceOn ? "🔊" : "🔇");
+    }
+
+    /** "7 à 5" (score du serveur d'abord, comme l'arbitre), ou "5 partout". */
+    private static String pair(int first, int second) {
+        return first == second ? first + " partout" : first + " à " + second;
+    }
+
+    /** Annonce du score en cours : score, serveur, balle de manche/match. */
+    private String scoreText() {
+        if (match.isMatchOver()) return matchEndText();
+        int srv = match.server();
+        int rcv = Match.other(srv);
+        StringBuilder t = new StringBuilder();
+        t.append(pair(match.points(srv), match.points(rcv)))
+                .append(". Service ").append(match.name(srv)).append(".");
+        for (int p = Match.A; p <= Match.B; p++) {
+            if (match.hasMatchPoint(p)) {
+                t.append(" Balle de match pour ").append(match.name(p)).append(".");
+            } else if (match.hasGamePoint(p)) {
+                t.append(" Balle de manche pour ").append(match.name(p)).append(".");
+            }
+        }
+        return t.toString();
+    }
+
+    private String gamesText() {
+        int a = match.games(Match.A), b = match.games(Match.B);
+        if (a == b) return a + (a > 1 ? " manches" : " manche") + " partout.";
+        int lead = a > b ? Match.A : Match.B;
+        int hi = Math.max(a, b), lo = Math.min(a, b);
+        return match.name(lead) + " mène " + hi + (hi > 1 ? " manches" : " manche")
+                + " à " + lo + ".";
+    }
+
+    private String matchEndText() {
+        int w = match.matchWinner();
+        int l = Match.other(w);
+        StringBuilder t = new StringBuilder(match.name(w)).append(" gagne le match");
+        if (match.bestOf() > 1) {
+            t.append(", ").append(match.games(w)).append(" manches à ").append(match.games(l));
+        } else {
+            List<int[]> g = match.finishedGames();
+            int[] last = g.get(g.size() - 1);
+            t.append(", ").append(last[w]).append(" à ").append(last[l]);
+        }
+        return t.append(" !").toString();
+    }
+
+    @Override
     public void onBackPressed() {
         confirmQuit();
     }
@@ -94,6 +211,7 @@ public class MatchActivity extends Activity {
 
         if (match.isMatchOver()) {
             v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            speak(matchEndText());
             showEnd();
         } else if (match.currentGameIndex() > gamesBefore) {
             List<int[]> g = match.finishedGames();
@@ -101,6 +219,11 @@ public class MatchActivity extends Activity {
             Toast.makeText(this, "Manche pour " + match.name(player) + " ("
                     + last[player] + "-" + last[Match.other(player)] + ")",
                     Toast.LENGTH_SHORT).show();
+            speak("Manche pour " + match.name(player) + ", "
+                    + last[player] + " à " + last[Match.other(player)] + ". "
+                    + gamesText() + " Service " + match.name(match.server()) + ".");
+        } else {
+            speak(scoreText());
         }
     }
 
@@ -184,6 +307,7 @@ public class MatchActivity extends Activity {
                 .setNeutralButton("Annuler le point", (d, i) -> {
                     match.undo();
                     render();
+                    speak("Point annulé. " + scoreText());
                 })
                 .show();
     }
@@ -195,6 +319,7 @@ public class MatchActivity extends Activity {
         Toast.makeText(this, match.name(match.server()) + " commence au service",
                 Toast.LENGTH_LONG).show();
         render();
+        speak("Revanche ! Service " + match.name(match.server()) + ".");
     }
 
     private void confirmQuit() {

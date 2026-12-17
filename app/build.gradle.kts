@@ -10,8 +10,18 @@ android {
         applicationId = "com.pingpong.score"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
+    }
+
+    // Signature fixe : les nouvelles versions s'installent par-dessus les anciennes
+    signingConfigs {
+        getByName("debug") {
+            storeFile = rootProject.file("keystore/pingpong.jks")
+            storePassword = "pingpong"
+            keyAlias = "pingpong"
+            keyPassword = "pingpong"
+        }
     }
 
     buildTypes {

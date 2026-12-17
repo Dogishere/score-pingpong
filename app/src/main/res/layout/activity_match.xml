@@ -28,6 +28,12 @@
             android:textStyle="bold" />
 
         <Button
+            android:id="@+id/voice"
+            style="@style/SmallButton"
+            android:layout_marginEnd="8dp"
+            android:text="🔊" />
+
+        <Button
             android:id="@+id/undo"
             style="@style/SmallButton"
             android:text="↶ Annuler" />
