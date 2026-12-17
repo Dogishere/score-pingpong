@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <!-- Barre du haut -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="8dp">
+
+        <Button
+            android:id="@+id/quit"
+            style="@style/SmallButton"
+            android:text="✕" />
+
+        <TextView
+            android:id="@+id/status"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:textColor="@color/text"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/undo"
+            style="@style/SmallButton"
+            android:text="↶ Annuler" />
+    </LinearLayout>
+
+    <!-- Les deux moitiés tactiles -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:id="@+id/halfA"
+            style="@style/Half"
+            android:layout_marginEnd="2dp"
+            android:background="@color/player_a_dim">
+
+            <TextView android:id="@+id/nameA" style="@style/HalfName" />
+            <TextView android:id="@+id/gamesA" style="@style/HalfGames" />
+            <TextView android:id="@+id/pointsA" style="@style/HalfPoints" />
+            <TextView android:id="@+id/serveA" style="@style/HalfServe" />
+            <TextView android:id="@+id/flagA" style="@style/HalfFlag" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/halfB"
+            style="@style/Half"
+            android:layout_marginStart="2dp"
+            android:background="@color/player_b_dim">
+
+            <TextView android:id="@+id/nameB" style="@style/HalfName" />
+            <TextView android:id="@+id/gamesB" style="@style/HalfGames" />
+            <TextView android:id="@+id/pointsB" style="@style/HalfPoints" />
+            <TextView android:id="@+id/serveB" style="@style/HalfServe" />
+            <TextView android:id="@+id/flagB" style="@style/HalfFlag" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Scores des manches terminées -->
+    <TextView
+        android:id="@+id/history"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:padding="10dp"
+        android:textColor="@color/muted"
+        android:textSize="15sp" />
+</LinearLayout>

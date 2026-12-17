@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="🏓 Score Ping-Pong"
+            android:textColor="@color/text"
+            android:textSize="28sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="24dp" />
+
+        <!-- Joueurs -->
+        <TextView style="@style/Label" android:text="Joueurs" />
+
+        <EditText
+            android:id="@+id/nameA"
+            style="@style/Field"
+            android:hint="Joueur 1"
+            android:inputType="textPersonName|textCapWords" />
+
+        <EditText
+            android:id="@+id/nameB"
+            style="@style/Field"
+            android:layout_marginTop="8dp"
+            android:hint="Joueur 2"
+            android:inputType="textPersonName|textCapWords" />
+
+        <!-- Points par manche -->
+        <TextView style="@style/Label" android:text="Points par manche" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button android:id="@+id/pts5" style="@style/Chip" android:text="5" />
+            <Button android:id="@+id/pts11" style="@style/Chip" android:text="11" />
+            <Button android:id="@+id/pts21" style="@style/Chip" android:text="21" />
+
+            <EditText
+                android:id="@+id/points"
+                style="@style/Field"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:gravity="center"
+                android:hint="Autre"
+                android:inputType="number"
+                android:maxLength="2" />
+        </LinearLayout>
+
+        <CheckBox
+            android:id="@+id/winByTwo"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:checked="true"
+            android:text="2 points d\'écart pour gagner la manche"
+            android:textColor="@color/text"
+            android:textSize="16sp" />
+
+        <!-- Nombre de manches -->
+        <TextView style="@style/Label" android:text="Match en" />
+
+        <RadioGroup
+            android:id="@+id/bestOf"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <RadioButton android:id="@+id/bo1" style="@style/Radio" android:text="1 manche" />
+            <RadioButton android:id="@+id/bo3" style="@style/Radio" android:text="3" />
+            <RadioButton android:id="@+id/bo5" style="@style/Radio" android:text="5" />
+            <RadioButton android:id="@+id/bo7" style="@style/Radio" android:text="7" />
+        </RadioGroup>
+
+        <TextView
+            android:id="@+id/bestOfHint"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="@color/muted"
+            android:textSize="13sp" />
+
+        <!-- Service -->
+        <TextView style="@style/Label" android:text="Premier au service" />
+
+        <RadioGroup
+            android:id="@+id/firstServer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <RadioButton android:id="@+id/serveA" style="@style/Radio" android:text="Joueur 1" />
+            <RadioButton android:id="@+id/serveB" style="@style/Radio" android:text="Joueur 2" />
+            <RadioButton android:id="@+id/serveRandom" style="@style/Radio" android:text="Au hasard" />
+        </RadioGroup>
+
+        <Button
+            android:id="@+id/start"
+            android:layout_width="match_parent"
+            android:layout_height="60dp"
+            android:layout_marginTop="32dp"
+            android:background="@drawable/btn_primary"
+            android:text="Commencer le match"
+            android:textAllCaps="false"
+            android:textColor="#FF101418"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+</ScrollView>

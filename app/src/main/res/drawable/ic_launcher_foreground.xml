@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- manche de la raquette -->
+    <path android:fillColor="#FFF2E6D0"
+        android:pathData="M58,62 L72,76 Q74,78 72,80 L70,82 Q68,84 66,82 L52,68 Z" />
+    <!-- palette -->
+    <path android:fillColor="#FFE53935"
+        android:pathData="M30,48 a18,18 0 1,0 36,0 a18,18 0 1,0 -36,0 Z" />
+    <!-- balle -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M70,32 m-7,0 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" />
+</vector>

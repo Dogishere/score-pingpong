@@ -1,0 +1,31 @@
+# Score Ping-Pong — app Android
+
+Compteur de score de tennis de table, en Java, sans aucune bibliothèque externe.
+Android 8.0 ou plus récent.
+
+## Fonctionnalités
+- Réglages : noms des joueurs, **points par manche personnalisables** (5, 11, 21 ou autre valeur),
+  2 points d'écart (activable/désactivable), match en 1, 3, 5 ou 7 manches,
+  premier serveur choisi ou tiré au sort. Les derniers réglages sont mémorisés.
+- On touche la moitié d'écran d'un joueur pour lui donner le point, avec une petite vibration.
+- Bouton « Annuler » : revient en arrière point par point, même après la fin d'une manche.
+- Service automatique : changement tous les 2 points, puis à chaque point à l'égalité
+  (10-10 en 11 points, 4-4 en 5 points). Le serveur de départ alterne à chaque manche.
+- Indication « Balle de manche » / « Balle de match » et rappel des scores des manches.
+- Écran toujours allumé pendant le match, fonctionne en portrait et en paysage.
+- Fin de match : vainqueur et détail des manches, avec Revanche / Nouveau match.
+
+## Obtenir l'APK
+1. Installer **Android Studio** (gratuit) : https://developer.android.com/studio
+2. Décompresser ce dossier, puis dans Android Studio : **File > Open** et choisir le dossier `pingpong`.
+3. Attendre la fin de la synchronisation Gradle (première fois : quelques minutes).
+4. Menu **Build > Build App Bundle(s) / APK(s) > Build APK(s)**.
+5. Le fichier se trouve dans `app/build/outputs/apk/debug/app-debug.apk`.
+6. Copier l'APK sur le téléphone et l'ouvrir (autoriser l'installation d'applications inconnues).
+
+Plus rapide : brancher le téléphone en USB avec le « débogage USB » activé et cliquer sur ▶ Run.
+
+## Structure
+- `Match.java` : les règles du jeu (aucune dépendance Android).
+- `SetupActivity.java` : écran de réglages.
+- `MatchActivity.java` : écran de comptage.

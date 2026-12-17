@@ -1,0 +1,143 @@
+package com.pingpong.score;
+
+import java.io.Serializable;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+
+/**
+ * Logique d'un match de tennis de table (simple).
+ * Règles : manche en N points (réglable, 11 par défaut), 2 points d'écart
+ * (désactivable), service change tous les 2 points puis à chaque point à
+ * partir de l'égalité N-1 partout (10-10 pour une manche en 11). Le joueur qui a servi en
+ * premier dans une manche reçoit en premier dans la suivante.
+ * Aucune dépendance Android : testable en Java pur.
+ */
+public class Match implements Serializable {
+
+    public static final int A = 0;
+    public static final int B = 1;
+
+    private final String[] names;
+    private final int bestOf;          // 1, 3, 5, 7...
+    private final int pointsToWin;     // ex. 5, 11, 21
+    private final boolean winByTwo;
+    private final int firstServer;     // A ou B, premier serveur du match
+
+    private int[] points = new int[2];
+    private int[] games = new int[2];
+    private final List<int[]> finishedGames = new ArrayList<>();
+    private final Deque<Snapshot> history = new ArrayDeque<>();
+
+    private static class Snapshot implements Serializable {
+        final int[] points, games;
+        final int finishedCount;
+        Snapshot(int[] p, int[] g, int count) {
+            points = p.clone();
+            games = g.clone();
+            finishedCount = count;
+        }
+    }
+
+    public Match(String nameA, String nameB, int bestOf, int pointsToWin,
+                 boolean winByTwo, int firstServer) {
+        this.names = new String[]{nameA, nameB};
+        this.bestOf = bestOf;
+        this.pointsToWin = pointsToWin;
+        this.winByTwo = winByTwo;
+        this.firstServer = firstServer;
+    }
+
+    // ---- Actions ----
+
+    /** Donne un point au joueur. Ne fait rien si le match est terminé. */
+    public void addPoint(int player) {
+        if (isMatchOver()) return;
+        history.push(new Snapshot(points, games, finishedGames.size()));
+        points[player]++;
+        if (isGameWon()) {
+            games[player]++;
+            finishedGames.add(points.clone());
+            points = new int[2];
+        }
+    }
+
+    /** Annule le dernier point (y compris celui qui a terminé une manche). */
+    public boolean undo() {
+        if (history.isEmpty()) return false;
+        Snapshot s = history.pop();
+        points = s.points.clone();
+        games = s.games.clone();
+        while (finishedGames.size() > s.finishedCount) {
+            finishedGames.remove(finishedGames.size() - 1);
+        }
+        return true;
+    }
+
+    // ---- État ----
+
+    private boolean isGameWon() {
+        int hi = Math.max(points[A], points[B]);
+        int lo = Math.min(points[A], points[B]);
+        return hi >= pointsToWin && (!winByTwo || hi - lo >= 2);
+    }
+
+    public int gamesToWin() { return bestOf / 2 + 1; }
+
+    public boolean isMatchOver() {
+        return games[A] >= gamesToWin() || games[B] >= gamesToWin();
+    }
+
+    /** Vainqueur du match, ou -1 si en cours. */
+    public int matchWinner() {
+        if (games[A] >= gamesToWin()) return A;
+        if (games[B] >= gamesToWin()) return B;
+        return -1;
+    }
+
+    /** Index (0 = première) de la manche en cours. */
+    public int currentGameIndex() { return finishedGames.size(); }
+
+    /** Joueur qui sert le prochain point. */
+    public int server() {
+        int gameFirst = (currentGameIndex() % 2 == 0) ? firstServer : other(firstServer);
+        int total = points[A] + points[B];
+        int d = pointsToWin - 1;
+        int turn = isDeuce() ? (total - 2 * d) % 2 : (total / 2) % 2;
+        return turn == 0 ? gameFirst : other(gameFirst);
+    }
+
+    /** Vrai à l'égalité N-1 partout ou au-delà (service à chaque point). */
+    public boolean isDeuce() {
+        int d = pointsToWin - 1;
+        return winByTwo && d > 0 && points[A] >= d && points[B] >= d;
+    }
+
+    /** Balle de manche (ou de match) pour ce joueur ? */
+    public boolean hasGamePoint(int player) {
+        if (isMatchOver()) return false;
+        int me = points[player], them = points[other(player)];
+        return me + 1 >= pointsToWin && (!winByTwo || me + 1 - them >= 2);
+    }
+
+    public boolean hasMatchPoint(int player) {
+        return hasGamePoint(player) && games[player] == gamesToWin() - 1;
+    }
+
+    public static int other(int p) { return p == A ? B : A; }
+
+    public int points(int p) { return points[p]; }
+    public int games(int p) { return games[p]; }
+    public String name(int p) { return names[p]; }
+    public int bestOf() { return bestOf; }
+    public int pointsToWin() { return pointsToWin; }
+    public boolean winByTwo() { return winByTwo; }
+    public List<int[]> finishedGames() { return finishedGames; }
+    public boolean canUndo() { return !history.isEmpty(); }
+
+    /** Le dernier point a-t-il terminé une manche ? (pour l'afficher) */
+    public boolean gameJustEnded() {
+        return points[A] == 0 && points[B] == 0 && !finishedGames.isEmpty() && canUndo();
+    }
+}
