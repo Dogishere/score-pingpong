@@ -21,7 +21,8 @@ import java.util.Map;
  */
 public class Announcer {
 
-    private static final int GAP_MS = 40;   // silence entre deux enregistrements
+    /** Chevauchement entre deux mots d'une même partie (parole liée, moins robotique). */
+    private static final int OVERLAP_MS = 60;
 
     private final Context ctx;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -32,13 +33,14 @@ public class Announcer {
     private TextToSpeech tts;
     private boolean ttsReady = false;
     private List<Phrase.Item> queue = new ArrayList<>();
+    private final List<Integer> streams = new ArrayList<>();   // sons en cours
     private int generation = 0;
     private Runnable onTtsReady;
 
     public Announcer(Context context) {
         ctx = context.getApplicationContext();
         pool = new SoundPool.Builder()
-                .setMaxStreams(2)
+                .setMaxStreams(3)
                 .setAudioAttributes(new AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_MEDIA)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
@@ -95,7 +97,8 @@ public class Announcer {
         generation++;
         handler.removeCallbacksAndMessages(null);
         queue.clear();
-        pool.autoPause();
+        for (int stream : streams) pool.stop(stream);
+        streams.clear();
         if (tts != null) tts.stop();
     }
 
@@ -117,9 +120,16 @@ public class Announcer {
         }
         Integer sid = it.clip == null ? null : soundIds.get(it.clip);
         if (sid != null && Boolean.TRUE.equals(loaded.get(sid))) {
-            pool.play(sid, 1f, 1f, 1, 0, 1f);
+            int stream = pool.play(sid, 1f, 1f, 1, 0, 1f);
+            if (stream != 0) {
+                streams.add(stream);
+                if (streams.size() > 6) streams.remove(0);
+            }
             int d = durations.containsKey(it.clip) ? durations.get(it.clip) : 600;
-            handler.postDelayed(() -> next(g), d + GAP_MS);
+            // Le mot suivant démarre juste avant la fin de celui-ci, sauf avant une pause
+            boolean linked = !queue.isEmpty() && queue.get(0).pauseMs == 0
+                    && queue.get(0).clip != null && soundIds.containsKey(queue.get(0).clip);
+            handler.postDelayed(() -> next(g), linked ? Math.max(0, d - OVERLAP_MS) : d);
             return;
         }
         // Pas d'enregistrement : la voix du téléphone lit le texte

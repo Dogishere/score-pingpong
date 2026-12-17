@@ -49,7 +49,7 @@ public class Phrase {
 
     /** Petite pause entre deux parties de l'annonce. */
     public Phrase pause() {
-        items.add(new Item(null, null, 220));
+        items.add(new Item(null, null, 180));
         return this;
     }
 
