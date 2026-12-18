@@ -92,6 +92,23 @@ public class TournamentSetupActivity extends Activity {
         addRow.addView(add);
         c.addView(addRow);
 
+        // Inscrire d'un coup les équipes enregistrées (matchs joués en relais)
+        List<Team> savedTeams = new TeamStore(this).loadTeams();
+        if (savedTeams.size() >= 2) {
+            TextView addTeams = Ui.text(this, "+ Inscrire les " + savedTeams.size()
+                    + " équipes enregistrées (matchs en relais)", 15, R.color.accent, true);
+            addTeams.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 4));
+            addTeams.setOnClickListener(v -> {
+                for (Team t : savedTeams) {
+                    boolean already = false;
+                    for (String p : players) if (Stats.key(p).equals(Stats.key(t.name))) already = true;
+                    if (!already && players.size() < Tournament.MAX_PLAYERS) players.add(t.name);
+                }
+                renderPlayers();
+            });
+            c.addView(addTeams);
+        }
+
         playerList = new LinearLayout(this);
         playerList.setOrientation(LinearLayout.VERTICAL);
         playerList.setPadding(0, Ui.dp(this, 8), 0, 0);

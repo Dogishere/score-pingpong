@@ -15,6 +15,7 @@
             android:id="@+id/halfA"
             style="@style/Half">
 
+            <TextView android:id="@+id/teamA" style="@style/HalfTeam" />
             <TextView android:id="@+id/nameA" style="@style/HalfName" />
             <LinearLayout android:id="@+id/dotsA" style="@style/HalfDots" />
             <TextView android:id="@+id/pointsA" style="@style/HalfPoints" />
@@ -22,6 +23,7 @@
                 <TextView android:id="@+id/serveA" style="@style/PillServe" />
                 <TextView android:id="@+id/flagA" style="@style/PillFlag" />
             </LinearLayout>
+            <TextView android:id="@+id/nextA" style="@style/HalfNext" />
         </LinearLayout>
 
         <View
@@ -34,6 +36,7 @@
             android:id="@+id/halfB"
             style="@style/Half">
 
+            <TextView android:id="@+id/teamB" style="@style/HalfTeam" />
             <TextView android:id="@+id/nameB" style="@style/HalfName" />
             <LinearLayout android:id="@+id/dotsB" style="@style/HalfDots" />
             <TextView android:id="@+id/pointsB" style="@style/HalfPoints" />
@@ -41,6 +44,7 @@
                 <TextView android:id="@+id/serveB" style="@style/PillServe" />
                 <TextView android:id="@+id/flagB" style="@style/PillFlag" />
             </LinearLayout>
+            <TextView android:id="@+id/nextB" style="@style/HalfNext" />
         </LinearLayout>
     </LinearLayout>
 

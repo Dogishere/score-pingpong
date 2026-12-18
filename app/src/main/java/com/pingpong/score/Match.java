@@ -32,6 +32,9 @@ public class Match implements Serializable {
     private final List<int[]> finishedGames = new ArrayList<>();
     private final Deque<Snapshot> history = new ArrayDeque<>();
 
+    // Mode équipes : effectif de chaque équipe (null en 1 contre 1)
+    private ArrayList<String> rosterA = null, rosterB = null;
+
     private static class Snapshot implements Serializable {
         final int[] points, games;
         final int finishedCount;
@@ -154,6 +157,63 @@ public class Match implements Serializable {
     }
 
     public long startTime() { return startTime; }
+
+    // ---- Équipes et relais ----
+
+    /** Passe le match en mode équipes : names(A/B) deviennent les noms d'équipe. */
+    public Match withRosters(List<String> a, List<String> b) {
+        if (a != null && b != null && !a.isEmpty() && !b.isEmpty()) {
+            rosterA = new ArrayList<>(a);
+            rosterB = new ArrayList<>(b);
+        }
+        return this;
+    }
+
+    public boolean isTeamMatch() { return rosterA != null; }
+
+    public List<String> roster(int team) { return team == A ? rosterA : rosterB; }
+
+    /**
+     * Rang du relais (0 = premier joueur de la manche) pour une équipe de n joueurs.
+     * Progression de la manche = le plus grand de (points joués / points attendus)
+     * et (score du meneur / points pour gagner) : relais réguliers dans une manche
+     * serrée, accélérés si une équipe file vers la victoire, donc tout le monde joue
+     * (dès que n ≤ points pour gagner).
+     */
+    public int relaySlot(int team) {
+        int n = roster(team).size();
+        if (n <= 1) return 0;
+        int total = points[A] + points[B];
+        int max = Math.max(points[A], points[B]);
+        double expected = Math.max(1, 2 * pointsToWin - 2);
+        double progress = Math.max(total / expected, max / (double) pointsToWin);
+        int k = (int) Math.floor(progress * n + 1e-9);
+        return Math.min(n - 1, k);
+    }
+
+    /** Index dans l'effectif du joueur en jeu (le premier change à chaque manche). */
+    public int activeIndex(int team) {
+        int n = roster(team).size();
+        return (relaySlot(team) + currentGameIndex()) % n;
+    }
+
+    /** Joueur en jeu pour cette équipe, ou le nom du joueur en 1 contre 1. */
+    public String activePlayer(int team) {
+        if (!isTeamMatch()) return names[team];
+        return roster(team).get(activeIndex(team));
+    }
+
+    /** Joueur suivant dans le relais de cette manche, ou null si c'est le dernier. */
+    public String nextPlayer(int team) {
+        if (!isTeamMatch()) return null;
+        int n = roster(team).size();
+        int slot = relaySlot(team);
+        if (slot >= n - 1) return null;
+        return roster(team).get((slot + 1 + currentGameIndex()) % n);
+    }
+
+    /** Nom à annoncer pour le service : le joueur en jeu de l'équipe qui sert. */
+    public String serverPlayer() { return activePlayer(server()); }
 
     public static int other(int p) { return p == A ? B : A; }
 

@@ -55,6 +55,10 @@ public class TournamentActivity extends Activity {
         Match match = new Match(tournament.name(m.p1), tournament.name(m.p2),
                 tournament.bestOfFor(m), tournament.pointsToWin, tournament.winByTwo,
                 tournament.sideSwitchAt, new Random().nextInt(2));
+        // Participants qui sont des équipes enregistrées : match en relais
+        TeamStore teams = new TeamStore(this);
+        Team ta = teams.find(tournament.name(m.p1)), tb = teams.find(tournament.name(m.p2));
+        if (ta != null && tb != null) match.withRosters(ta.members, tb.members);
         Intent i = new Intent(this, MatchActivity.class);
         i.putExtra(MatchActivity.EXTRA_MATCH, match);
         i.putExtra(MatchActivity.EXTRA_TOURNAMENT_MATCH, m.id);

@@ -37,7 +37,7 @@ public class MatchActivity extends Activity {
     private long savedRecordId = -1;   // match déjà enregistré dans l'historique
     private LinearLayout halfA_, halfB_, dotsA, dotsB;
     private View net;
-    private TextView nameA, nameB, pointsA, pointsB;
+    private TextView nameA, nameB, pointsA, pointsB, teamA, teamB, nextA, nextB;
     private TextView serveA, serveB, flagA, flagB, status, history;
     private View undo;
     private AlertDialog endDialog;
@@ -80,6 +80,10 @@ public class MatchActivity extends Activity {
         halves = findViewById(R.id.halves);
         halfA = findViewById(R.id.halfA);
         halfB = findViewById(R.id.halfB);
+        teamA = findViewById(R.id.teamA);
+        teamB = findViewById(R.id.teamB);
+        nextA = findViewById(R.id.nextA);
+        nextB = findViewById(R.id.nextB);
         nameA = findViewById(R.id.nameA);
         nameB = findViewById(R.id.nameB);
         halfA_ = findViewById(R.id.halfA);
@@ -247,8 +251,12 @@ public class MatchActivity extends Activity {
         if (announceStart) {
             announcer.whenReady(() -> {
                 if (!match.isMatchOver() && !match.canUndo()) {
-                    say(new Phrase().word("debut_match", "Début du match").pause()
-                            .word("service", "Service").name(match.name(match.server())));
+                    Phrase ph = new Phrase().word("debut_match", "Début du match").pause();
+                    if (match.isTeamMatch()) {
+                        ph.name(match.activePlayer(Match.A)).word("entre", "entre").pause()
+                                .name(match.activePlayer(Match.B)).word("entre", "entre").pause();
+                    }
+                    say(ph.word("service", "Service").name(match.serverPlayer()));
                 }
             });
         }
@@ -286,7 +294,7 @@ public class MatchActivity extends Activity {
     private Phrase addScore(Phrase p) {
         int srv = match.server();
         pair(p, match.points(srv), match.points(Match.other(srv)));
-        p.pause().word("service", "Service").name(match.name(srv));
+        p.pause().word("service", "Service").name(match.activePlayer(srv));
         for (int pl = Match.A; pl <= Match.B; pl++) {
             if (match.hasMatchPoint(pl)) {
                 p.pause().word("balle_match", "Balle de match pour").name(match.name(pl));
@@ -295,6 +303,33 @@ public class MatchActivity extends Activity {
             }
         }
         return p;
+    }
+
+    /** Ajoute "Baba entre" pour chaque équipe dont le joueur en jeu a changé. */
+    private boolean addEntrants(Phrase p, String inA, String inB) {
+        if (!match.isTeamMatch() || match.isMatchOver()) return false;
+        boolean any = false;
+        String a = match.activePlayer(Match.A), b = match.activePlayer(Match.B);
+        if (!a.equals(inA)) {
+            p.name(a).word("entre", "entre").pause();
+            any = true;
+        }
+        if (!b.equals(inB)) {
+            p.name(b).word("entre", "entre").pause();
+            any = true;
+        }
+        return any;
+    }
+
+    private String relayToast(String inA, String inB) {
+        StringBuilder t = new StringBuilder("Relais : ");
+        String a = match.activePlayer(Match.A), b = match.activePlayer(Match.B);
+        if (!a.equals(inA)) t.append(a).append(" entre");
+        if (!b.equals(inB)) {
+            if (!a.equals(inA)) t.append(", ");
+            t.append(b).append(" entre");
+        }
+        return t.toString();
     }
 
     /** "Ali mène 2 manches à 1" ou "1 manche partout". */
@@ -335,6 +370,7 @@ public class MatchActivity extends Activity {
         if (match.isMatchOver()) return;
         int gamesBefore = match.currentGameIndex();
         boolean swappedBefore = match.sidesSwapped();
+        String inA = match.activePlayer(Match.A), inB = match.activePlayer(Match.B);
         match.addPoint(player);
         boolean sideChange = !match.isMatchOver() && match.sidesSwapped() != swappedBefore;
         v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
@@ -356,13 +392,19 @@ public class MatchActivity extends Activity {
                     .pause();
             addGames(ph).pause();
             if (sideChange) ph.word("changement_cote", "Changement de côté").pause();
-            ph.word("service", "Service").name(match.name(match.server()));
+            addEntrants(ph, inA, inB);
+            ph.word("service", "Service").name(match.serverPlayer());
             say(ph);
-        } else if (sideChange) {
-            Toast.makeText(this, "↔ Changement de côté", Toast.LENGTH_LONG).show();
-            say(addScore(new Phrase().word("changement_cote", "Changement de côté").pause()));
         } else {
-            say(scorePhrase());
+            Phrase ph = new Phrase();
+            if (sideChange) {
+                Toast.makeText(this, "↔ Changement de côté", Toast.LENGTH_LONG).show();
+                ph.word("changement_cote", "Changement de côté").pause();
+            }
+            if (addEntrants(ph, inA, inB)) {
+                Toast.makeText(this, relayToast(inA, inB), Toast.LENGTH_LONG).show();
+            }
+            say(addScore(ph));
         }
     }
 
@@ -385,8 +427,18 @@ public class MatchActivity extends Activity {
         // Les deux moitiés s'échangent quand les joueurs changent de côté
         placeHalves(match.sidesSwapped());
 
-        nameA.setText(match.name(Match.A));
-        nameB.setText(match.name(Match.B));
+        // En équipes : nom de l'équipe en petit, joueur en jeu en grand, puis le suivant
+        nameA.setText(match.activePlayer(Match.A));
+        nameB.setText(match.activePlayer(Match.B));
+        boolean teams = match.isTeamMatch() && !match.isMatchOver();
+        teamA.setVisibility(match.isTeamMatch() ? View.VISIBLE : View.GONE);
+        teamB.setVisibility(match.isTeamMatch() ? View.VISIBLE : View.GONE);
+        if (match.isTeamMatch()) {
+            teamA.setText(match.name(Match.A));
+            teamB.setText(match.name(Match.B));
+        }
+        setNext(nextA, teams ? match.nextPlayer(Match.A) : null, teams);
+        setNext(nextB, teams ? match.nextPlayer(Match.B) : null, teams);
         pointsA.setText(String.valueOf(match.points(Match.A)));
         pointsB.setText(String.valueOf(match.points(Match.B)));
 
@@ -455,6 +507,15 @@ public class MatchActivity extends Activity {
 
         undo.setEnabled(match.canUndo());
         undo.setAlpha(match.canUndo() ? 1f : 0.4f);
+    }
+
+    private void setNext(TextView v, String next, boolean teams) {
+        if (!teams) {
+            v.setVisibility(View.GONE);
+            return;
+        }
+        v.setVisibility(View.VISIBLE);
+        v.setText(next != null ? "Ensuite : " + next : "Dernier relais de la manche");
     }
 
     private void setFlag(TextView flag, int p, boolean serving) {
@@ -546,12 +607,13 @@ public class MatchActivity extends Activity {
         savedRecordId = -1;
         match = new Match(match.name(Match.A), match.name(Match.B), match.bestOf(),
                 match.pointsToWin(), match.winByTwo(), match.sideSwitchAt(),
-                new Random().nextInt(2));
-        Toast.makeText(this, match.name(match.server()) + " commence au service",
+                new Random().nextInt(2))
+                .withRosters(match.roster(Match.A), match.roster(Match.B));
+        Toast.makeText(this, match.serverPlayer() + " commence au service",
                 Toast.LENGTH_LONG).show();
         render();
         say(new Phrase().word("revanche", "Revanche").pause()
-                .word("service", "Service").name(match.name(match.server())));
+                .word("service", "Service").name(match.serverPlayer()));
     }
 
     private void confirmQuit() {
