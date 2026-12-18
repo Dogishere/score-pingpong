@@ -518,8 +518,13 @@ public class MatchActivity extends Activity {
             v.setVisibility(View.GONE);
             return;
         }
+        if (next == null) {
+            v.setVisibility(View.GONE);
+            return;
+        }
         v.setVisibility(View.VISIBLE);
-        v.setText(next != null ? "Ensuite : " + next : "Dernier relais de la manche");
+        int left = match.ballsUntilRelay();
+        v.setText("Ensuite : " + next + " (dans " + left + (left > 1 ? " balles)" : " balle)"));
     }
 
     private void setFlag(TextView flag, int p, boolean serving) {

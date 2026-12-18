@@ -320,10 +320,6 @@ public class SetupActivity extends Activity {
                         Toast.LENGTH_SHORT).show();
                 return;
             }
-            if (Math.max(ta.members.size(), tb.members.size()) > points) {
-                Toast.makeText(this, "Attention : avec des manches en " + points
-                        + " points, certains joueurs risquent de ne pas jouer", Toast.LENGTH_LONG).show();
-            }
             a = ta.name;
             b = tb.name;
         }

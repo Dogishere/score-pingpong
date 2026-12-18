@@ -173,28 +173,24 @@ public class Match implements Serializable {
 
     public List<String> roster(int team) { return team == A ? rosterA : rosterB; }
 
+    /** Balles par passage : 2 services pour chaque joueur en jeu. */
+    public static final int RELAY_BLOCK = 4;
+
     /**
-     * Rang du relais (0 = premier joueur de la manche) pour une équipe de n joueurs.
-     * Progression de la manche = le plus grand de (points joués / points attendus)
-     * et (score du meneur / points pour gagner) : relais réguliers dans une manche
-     * serrée, accélérés si une équipe file vers la victoire, donc tout le monde joue
-     * (dès que n ≤ points pour gagner).
+     * Numéro du passage en cours depuis le début du match. Chaque manche commence
+     * un nouveau passage ; ensuite on change toutes les RELAY_BLOCK balles jouées.
      */
-    public int relaySlot(int team) {
-        int n = roster(team).size();
-        if (n <= 1) return 0;
-        int total = points[A] + points[B];
-        int max = Math.max(points[A], points[B]);
-        double expected = Math.max(1, 2 * pointsToWin - 2);
-        double progress = Math.max(total / expected, max / (double) pointsToWin);
-        int k = (int) Math.floor(progress * n + 1e-9);
-        return Math.min(n - 1, k);
+    public int relayBlock() {
+        int blocks = 0;
+        for (int[] g : finishedGames) {
+            blocks += (g[A] + g[B] + RELAY_BLOCK - 1) / RELAY_BLOCK;
+        }
+        return blocks + (points[A] + points[B]) / RELAY_BLOCK;
     }
 
-    /** Index dans l'effectif du joueur en jeu (le premier change à chaque manche). */
+    /** Index dans l'effectif du joueur en jeu : la file continue d'une manche à l'autre. */
     public int activeIndex(int team) {
-        int n = roster(team).size();
-        return (relaySlot(team) + currentGameIndex()) % n;
+        return relayBlock() % roster(team).size();
     }
 
     /** Joueur en jeu pour cette équipe, ou le nom du joueur en 1 contre 1. */
@@ -203,13 +199,15 @@ public class Match implements Serializable {
         return roster(team).get(activeIndex(team));
     }
 
-    /** Joueur suivant dans le relais de cette manche, ou null si c'est le dernier. */
+    /** Joueur suivant dans la file de cette équipe, ou null s'il est seul. */
     public String nextPlayer(int team) {
-        if (!isTeamMatch()) return null;
-        int n = roster(team).size();
-        int slot = relaySlot(team);
-        if (slot >= n - 1) return null;
-        return roster(team).get((slot + 1 + currentGameIndex()) % n);
+        if (!isTeamMatch() || roster(team).size() < 2) return null;
+        return roster(team).get((relayBlock() + 1) % roster(team).size());
+    }
+
+    /** Balles restantes avant le prochain relais (hors fin de manche). */
+    public int ballsUntilRelay() {
+        return RELAY_BLOCK - (points[A] + points[B]) % RELAY_BLOCK;
     }
 
     /** Nom à annoncer pour le service : le joueur en jeu de l'équipe qui sert. */
