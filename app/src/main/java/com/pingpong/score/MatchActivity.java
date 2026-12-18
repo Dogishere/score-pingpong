@@ -280,8 +280,12 @@ public class MatchActivity extends Activity {
     }
 
     /** "7 à 5" (score du serveur d'abord, comme l'arbitre), ou "5 partout". */
-    private static Phrase pair(Phrase p, int first, int second) {
+    private Phrase pair(Phrase p, int first, int second) {
         if (first == second) return p.num(first).word("partout", "partout");
+        // "un à", "deux à"… enregistrés d'une traite quand ils existent (plus naturel)
+        if (announcer != null && announcer.hasRecording("v_" + first + "a")) {
+            return p.word(first + "a", first + " à").num(second);
+        }
         return p.num(first).word("a", "à").num(second);
     }
 

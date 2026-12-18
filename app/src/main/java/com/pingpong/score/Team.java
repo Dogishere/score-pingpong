@@ -13,6 +13,13 @@ public class Team {
     public String name;
     public final ArrayList<String> members = new ArrayList<>();
 
+    /** Noms par défaut : les couleurs enregistrées (annoncées avec la vraie voix). */
+    public static final String[] COLORS = {"Bleu", "Rouge", "Vert"};
+
+    public static String defaultName(int index) {
+        return index < COLORS.length ? COLORS[index] : "Équipe " + (index + 1);
+    }
+
     public Team(String name) {
         this.name = name;
     }
@@ -28,7 +35,7 @@ public class Team {
         // Au moins 2 équipes pour pouvoir jouer un match
         int count = Math.max(n >= 2 ? 2 : 1, (n + MAX_SIZE - 1) / MAX_SIZE);
         List<Team> teams = new ArrayList<>();
-        for (int i = 0; i < count; i++) teams.add(new Team("Équipe " + (i + 1)));
+        for (int i = 0; i < count; i++) teams.add(new Team(defaultName(i)));
         for (int i = 0; i < n; i++) teams.get(i % count).members.add(shuffled.get(i));
         return teams;
     }

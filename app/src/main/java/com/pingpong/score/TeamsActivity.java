@@ -169,7 +169,15 @@ public class TeamsActivity extends Activity {
 
         TextView newTeam = Ui.button(this, "+ Nouvelle équipe");
         newTeam.setOnClickListener(v -> {
-            teams.add(new Team(uniqueName("Équipe " + (teams.size() + 1))));
+            // Première couleur libre (Bleu, Rouge, Vert), sinon "Équipe N"
+            String n = null;
+            for (int k = 0; n == null; k++) {
+                String cand = Team.defaultName(k);
+                boolean taken = false;
+                for (Team t : teams) if (Phrase.nameKey(t.name).equals(Phrase.nameKey(cand))) taken = true;
+                if (!taken) n = cand;
+            }
+            teams.add(new Team(n));
             save();
             render();
         });
