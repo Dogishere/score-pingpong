@@ -12,8 +12,6 @@ final class VoiceDurations {
     static {
         D.put("n_vert", 348);
         D.put("v_entre", 448);
-        D.put("v_2a", 516);
-        D.put("v_1a", 628);
         D.put("n_rouge", 532);
         D.put("n_bleu", 312);
         D.put("n_baba", 670);
@@ -59,7 +57,7 @@ final class VoiceDurations {
         D.put("v_7", 537);
         D.put("v_8", 446);
         D.put("v_9", 441);
-        D.put("v_a", 388);
+        D.put("v_a", 269);
         D.put("v_balle_manche", 1021);
         D.put("v_balle_match", 1079);
         D.put("v_changement_cote", 827);
