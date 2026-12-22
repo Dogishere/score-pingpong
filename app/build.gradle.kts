@@ -10,8 +10,8 @@ android {
         applicationId = "com.pingpong.score"
         minSdk = 26
         targetSdk = 35
-        versionCode = 13
-        versionName = "2.2"
+        versionCode = 14
+        versionName = "2.3"
     }
 
     // Signature fixe : les nouvelles versions s'installent par-dessus les anciennes
@@ -21,6 +21,9 @@ android {
             storePassword = "pingpong"
             keyAlias = "pingpong"
             keyPassword = "pingpong"
+            // Les deux formats de signature : certains installeurs Android 7-8 ne lisent que v1
+            enableV1Signing = true
+            enableV2Signing = true
         }
     }
 
