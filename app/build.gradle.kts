@@ -10,8 +10,8 @@ android {
         applicationId = "com.pingpong.score"
         minSdk = 26
         targetSdk = 35
-        versionCode = 15
-        versionName = "2.4"
+        versionCode = 16
+        versionName = "2.5"
     }
 
     // Signature fixe : les nouvelles versions s'installent par-dessus les anciennes

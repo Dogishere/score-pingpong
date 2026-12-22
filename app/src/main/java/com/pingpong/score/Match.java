@@ -34,6 +34,8 @@ public class Match implements Serializable {
 
     // Mode équipes : effectif de chaque équipe (null en 1 contre 1)
     private ArrayList<String> rosterA = null, rosterB = null;
+    // Tirage au sort de l'ordre de passage : fixé au début du match (annuler reste cohérent)
+    private final long relaySeed = new java.util.Random().nextLong();
 
     private static class Snapshot implements Serializable {
         final int[] points, games;
@@ -194,22 +196,35 @@ public class Match implements Serializable {
     }
 
     /**
-     * Position dans la file au passage n° block. Si les deux files reviennent au
-     * même point en même temps (4 contre 4, 3 contre 3, 4 contre 2…), les mêmes duels
-     * se répéteraient : une équipe décale alors sa file d'un cran à chaque tour
-     * complet, pour que chacun affronte tout le monde.
+     * Joueur (index dans l'effectif) au passage n° block. L'ordre de passage est tiré
+     * au sort à chaque tour : chacun passe une fois par tour, et celui qui a fini un
+     * tour n'ouvre jamais le suivant.
      */
     private int queueIndex(int team, int block) {
-        int nA = rosterA.size(), nB = rosterB.size();
-        int n = team == A ? nA : nB;
-        int g = gcd(nA, nB);
-        if (g > 1 && !(nA == 2 && nB == 2)) {
-            int lcm = nA / g * nB;
-            // On décale l'équipe qui a plus de 2 joueurs (sinon un joueur enchaînerait)
-            int shifted = nB > 2 ? B : A;
-            if (team == shifted) return (block + block / lcm) % n;
+        int n = roster(team).size();
+        if (n == 1) return 0;
+        return tourOrder(team, block / n)[block % n];
+    }
+
+    /** Ordre de passage du tour n° tour pour cette équipe (toujours le même pour un match). */
+    private int[] tourOrder(int team, int tour) {
+        int n = roster(team).size();
+        int[] prev = null, order = null;
+        for (int t = 0; t <= tour; t++) {
+            java.util.Random rnd = new java.util.Random(relaySeed * 31 + team * 1000003L + t * 7919L);
+            order = new int[n];
+            for (int i = 0; i < n; i++) order[i] = i;
+            for (int i = n - 1; i > 0; i--) {           // mélange de Fisher-Yates
+                int j = rnd.nextInt(i + 1);
+                int tmp = order[i]; order[i] = order[j]; order[j] = tmp;
+            }
+            if (prev != null && order[0] == prev[n - 1]) {   // pas deux passages d'affilée
+                int j = 1 + rnd.nextInt(n - 1);
+                int tmp = order[0]; order[0] = order[j]; order[j] = tmp;
+            }
+            prev = order;
         }
-        return block % n;
+        return order;
     }
 
     private static int gcd(int a, int b) {
