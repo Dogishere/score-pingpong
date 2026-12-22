@@ -190,7 +190,30 @@ public class Match implements Serializable {
 
     /** Index dans l'effectif du joueur en jeu : la file continue d'une manche à l'autre. */
     public int activeIndex(int team) {
-        return relayBlock() % roster(team).size();
+        return queueIndex(team, relayBlock());
+    }
+
+    /**
+     * Position dans la file au passage n° block. Si les deux files reviennent au
+     * même point en même temps (4 contre 4, 3 contre 3, 4 contre 2…), les mêmes duels
+     * se répéteraient : une équipe décale alors sa file d'un cran à chaque tour
+     * complet, pour que chacun affronte tout le monde.
+     */
+    private int queueIndex(int team, int block) {
+        int nA = rosterA.size(), nB = rosterB.size();
+        int n = team == A ? nA : nB;
+        int g = gcd(nA, nB);
+        if (g > 1 && !(nA == 2 && nB == 2)) {
+            int lcm = nA / g * nB;
+            // On décale l'équipe qui a plus de 2 joueurs (sinon un joueur enchaînerait)
+            int shifted = nB > 2 ? B : A;
+            if (team == shifted) return (block + block / lcm) % n;
+        }
+        return block % n;
+    }
+
+    private static int gcd(int a, int b) {
+        return b == 0 ? a : gcd(b, a % b);
     }
 
     /** Joueur en jeu pour cette équipe, ou le nom du joueur en 1 contre 1. */
@@ -202,7 +225,7 @@ public class Match implements Serializable {
     /** Joueur suivant dans la file de cette équipe, ou null s'il est seul. */
     public String nextPlayer(int team) {
         if (!isTeamMatch() || roster(team).size() < 2) return null;
-        return roster(team).get((relayBlock() + 1) % roster(team).size());
+        return roster(team).get(queueIndex(team, relayBlock() + 1));
     }
 
     /** Balles restantes avant le prochain relais (hors fin de manche). */
