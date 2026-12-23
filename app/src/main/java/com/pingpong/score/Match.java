@@ -195,15 +195,56 @@ public class Match implements Serializable {
         return queueIndex(team, relayBlock());
     }
 
+    // Séquence des passages (calculée une fois, recalculable : ne dépend que du tirage)
+    private transient int[] seqA, seqB;
+
     /**
-     * Joueur (index dans l'effectif) au passage n° block. L'ordre de passage est tiré
-     * au sort à chaque tour : chacun passe une fois par tour, et celui qui a fini un
-     * tour n'ouvre jamais le suivant.
+     * Joueur (index dans l'effectif) au passage n° block.
+     * Équipe A : ordre tiré au sort à chaque tour. Équipe B : chacun passe aussi une
+     * fois par tour, mais l'adversaire est choisi pour varier les duels (celui que le
+     * joueur de A a le moins affronté, jamais son dernier adversaire si possible).
+     * Personne n'enchaîne deux passages. Tout est fixé par le tirage du début de match,
+     * donc annuler un point remet exactement les mêmes joueurs.
      */
     private int queueIndex(int team, int block) {
-        int n = roster(team).size();
-        if (n == 1) return 0;
-        return tourOrder(team, block / n)[block % n];
+        if (roster(team).size() == 1) return 0;
+        ensureSequence(block);
+        return team == A ? seqA[block] : seqB[block];
+    }
+
+    private void ensureSequence(int block) {
+        if (seqA != null && block < seqA.length) return;
+        int len = Math.max(64, block * 2 + 1);
+        int nA = rosterA.size(), nB = rosterB.size();
+        int[] sa = new int[len], sb = new int[len];
+        for (int i = 0; i < len; i++) sa[i] = nA == 1 ? 0 : tourOrder(A, i / nA)[i % nA];
+
+        java.util.Random rnd = new java.util.Random(relaySeed ^ 0x5DEECE66DL);
+        int[][] met = new int[nA][nB];
+        int[] lastOpp = new int[nA];
+        java.util.Arrays.fill(lastOpp, -1);
+        java.util.List<Integer> remaining = new ArrayList<>();
+        int prevB = -1;
+        for (int i = 0; i < len; i++) {
+            if (remaining.isEmpty()) for (int j = 0; j < nB; j++) remaining.add(j);   // nouveau tour
+            int pa = sa[i];
+            int best = -1;
+            double bestScore = Double.MAX_VALUE;
+            for (int c : remaining) {
+                if (c == prevB && remaining.size() > 1) continue;   // pas deux passages d'affilée
+                double score = met[pa][c] * 10 + (c == lastOpp[pa] && nB > 1 ? 100 : 0)
+                        + rnd.nextDouble();                          // le hasard départage
+                if (score < bestScore) { bestScore = score; best = c; }
+            }
+            if (nB == 1) best = 0;
+            sb[i] = best;
+            remaining.remove(Integer.valueOf(best));
+            met[pa][best]++;
+            lastOpp[pa] = best;
+            prevB = best;
+        }
+        seqA = sa;
+        seqB = sb;
     }
 
     /** Ordre de passage du tour n° tour pour cette équipe (toujours le même pour un match). */

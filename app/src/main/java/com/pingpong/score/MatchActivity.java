@@ -103,14 +103,7 @@ public class MatchActivity extends Activity {
 
         halfA.setOnClickListener(v -> point(Match.A, v));
         halfB.setOnClickListener(v -> point(Match.B, v));
-        undo.setOnClickListener(v -> {
-            if (match.undo()) {
-                unsaveIfReopened();
-                render();
-                say(match.isMatchOver() ? matchEndPhrase()
-                        : addScore(new Phrase().word("point_annule", "Point annulé").pause()));
-            }
-        });
+        undo.setOnClickListener(v -> undoPoint());
 
         prefs = getSharedPreferences("settings", MODE_PRIVATE);
         voiceOn = prefs.getBoolean("voice", true);
@@ -412,6 +405,29 @@ public class MatchActivity extends Activity {
         }
     }
 
+    /**
+     * Annule le dernier point. Si ce point avait déclenché un relais, les joueurs
+     * précédents reviennent : on l'annonce et on l'affiche, pour que personne ne
+     * croie à un changement imprévu.
+     */
+    private void undoPoint() {
+        String inA = match.isTeamMatch() && !match.isMatchOver() ? match.activePlayer(Match.A) : null;
+        String inB = match.isTeamMatch() && !match.isMatchOver() ? match.activePlayer(Match.B) : null;
+        if (!match.undo()) return;
+        unsaveIfReopened();
+        render();
+        if (match.isMatchOver()) {
+            say(matchEndPhrase());
+            return;
+        }
+        Phrase ph = new Phrase().word("point_annule", "Point annulé").pause();
+        if (inA != null && addEntrants(ph, inA, inB)) {
+            Toast.makeText(this, "Point annulé : " + relayToast(inA, inB).replace("Relais : ", "")
+                    .replace(" entre", " revient"), Toast.LENGTH_LONG).show();
+        }
+        say(addScore(ph));
+    }
+
     private void saveToHistory() {
         if (savedRecordId == match.startTime()) return;
         MatchRecord r = MatchRecord.fromMatch(match, System.currentTimeMillis());
@@ -601,13 +617,7 @@ public class MatchActivity extends Activity {
                     .setNegativeButton("Nouveau match", (d, i) -> finish());
         }
         endDialog = builder
-                .setNeutralButton("Annuler le point", (d, i) -> {
-                    match.undo();
-                    unsaveIfReopened();
-                    render();
-                    say(match.isMatchOver() ? matchEndPhrase()
-                        : addScore(new Phrase().word("point_annule", "Point annulé").pause()));
-                })
+                .setNeutralButton("Annuler le point", (d, i) -> undoPoint())
                 .show();
     }
 
