@@ -193,7 +193,8 @@ public class TeamsActivity extends Activity {
     }
 
     private void doSplit() {
-        teams = new ArrayList<>(Team.split(present, new Random()));
+        // Mélange au maximum par rapport aux équipes actuelles
+        teams = new ArrayList<>(Team.split(present, teams, new Random()));
         save();
         render();
         Toast.makeText(this, teams.size() + " équipes formées", Toast.LENGTH_SHORT).show();

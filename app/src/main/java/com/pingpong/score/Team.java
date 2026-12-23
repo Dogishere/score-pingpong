@@ -39,4 +39,37 @@ public class Team {
         for (int i = 0; i < n; i++) teams.get(i % count).members.add(shuffled.get(i));
         return teams;
     }
+
+    /**
+     * Refait les équipes en mélangeant au maximum : parmi de nombreux tirages au sort,
+     * garde celui qui laisse ensemble le moins de coéquipiers de la répartition
+     * précédente (le hasard départage les tirages équivalents).
+     */
+    public static List<Team> split(List<String> players, List<Team> previous, Random rnd) {
+        if (previous == null || previous.isEmpty()) return split(players, rnd);
+        java.util.Map<String, Integer> oldTeam = new java.util.HashMap<>();
+        for (int i = 0; i < previous.size(); i++) {
+            for (String m : previous.get(i).members) oldTeam.put(m.trim().toLowerCase(), i);
+        }
+        List<Team> best = null;
+        int bestKept = Integer.MAX_VALUE;
+        for (int attempt = 0; attempt < 400; attempt++) {
+            List<Team> cand = split(players, rnd);
+            int kept = 0;
+            for (Team t : cand) {
+                for (int i = 0; i < t.members.size(); i++) {
+                    for (int j = i + 1; j < t.members.size(); j++) {
+                        Integer a = oldTeam.get(t.members.get(i).trim().toLowerCase());
+                        Integer b = oldTeam.get(t.members.get(j).trim().toLowerCase());
+                        if (a != null && a.equals(b)) kept++;
+                    }
+                }
+            }
+            if (kept < bestKept) {
+                bestKept = kept;
+                best = cand;
+            }
+        }
+        return best;
+    }
 }
